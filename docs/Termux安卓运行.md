@@ -13,7 +13,7 @@
 在 Termux 中执行：
 
     pkg install -y curl
-    curl -L https://raw.githubusercontent.com/110we/Chinesecompiler/feature/rust-vm-termux/scripts/termux-install.sh -o termux-install.sh
+    curl -L https://raw.githubusercontent.com/110we/Chinesecompiler/feature/hanzi-semantic-compiler/scripts/termux-install.sh -o termux-install.sh
     bash termux-install.sh
 
 脚本会安装 Git、Python、Rust，检出本分支，安装 Python 前端并构建 Rust 虚拟机。脚本不会申请 Android root 权限，也不会修改系统分区。
