@@ -245,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError, LexiconError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError, LexiconError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 

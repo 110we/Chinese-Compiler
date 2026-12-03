@@ -62,10 +62,10 @@ class SemanticProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
-            corpus.write_text("中\\n国\\n行\\n", encoding="utf-8")
+            corpus.write_text("中\n国\n行\n", encoding="utf-8")
             lexicon = root / "cedict.jsonl"
             lexicon.write_text(
-                json.dumps({"simplified": "中国", "traditional": "中國"}, ensure_ascii=False) + "\\n",
+                json.dumps({"simplified": "中国", "traditional": "中國"}, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             output = root / "profiles.jsonl"
