@@ -7,13 +7,11 @@
 1. **汉字字符库**：`data/hanzi/hanzi.txt`，每行一个 Unicode 统一汉字。
 2. **字符解析**：编译器可逐字读取字符，提取码位、Unicode 名称和通用类别。
 3. **语言语法**：首版支持变量赋值、显示语句、字符串、数字、变量引用和加法。
-4. **执行引擎**：中文程序默认编译为栈式字节码，由内置虚拟机解释执行；Python 源码生成后端仍保留。当前虚拟机由 Python 宿主实现，尚非独立原生运行时。
+4. **执行引擎**：Python 前端生成平台无关的 ZHBC v1 字节码；提供 Python VM 和 Rust 原生 VM 两种执行器。Rust VM 已开始移植，Android/Termux 设备验证仍待完成。
 
-## 快速开始
+## Python 快速开始
 
-需要 Python 3.10 或更高版本。当前运行环境仅依赖 Python 标准库。中文程序可由内置栈式虚拟机直接执行；Python 后端暂时保留用于生成兼容代码。
-
-安装命令行入口：
+需要 Python 3.10 或更高版本。当前前端仅依赖 Python 标准库。
 
 ```bash
 python -m pip install .
@@ -24,20 +22,30 @@ zhong 运行字节码 build/hello.zhbc.json
 zhong 编译 examples/hello.zhong -o build/hello.py
 ```
 
-不安装也可直接运行：
+## Android / Termux（Rust 原生虚拟机）
+
+Termux 安装脚本和完整步骤见 [docs/Termux安卓运行.md](docs/Termux安卓运行.md)。
 
 ```bash
-python -m compiler.cli 环境
-python -m compiler.cli 运行 examples/hello.zhong
+pkg install -y curl
+curl -L https://raw.githubusercontent.com/110we/Chinesecompiler/feature/rust-vm-termux/scripts/termux-install.sh -o termux-install.sh
+bash termux-install.sh
+source ~/.bashrc
+cd ~/Chinesecompiler
+zhong 字节码 examples/hello.zhong -o hello.zhbc.json
+zhong-rs hello.zhbc.json
 ```
 
-跨平台运行环境设计与支持边界见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)，字节码指令集与虚拟机说明见 [docs/字节码与虚拟机.md](docs/字节码与虚拟机.md)。当前 CI 覆盖 Windows、Linux、macOS；Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。虚拟机字节码设计见 `compiler/bytecode.py` 与 `compiler/vm.py`。
+Rust VM 原生执行 ZHBC 字节码，不需要 Python 参与执行；但目前中文源文件的词法/语法解析和字节码生成仍由 Python 前端完成。Termux 设备兼容性必须以实际设备测试为准。
 
-解析整个汉字库并生成逐字 Unicode 分析记录：
+## 开发测试
 
 ```bash
-python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o build/hanzi-analysis.jsonl
+cargo test --manifest-path runtime/rust-vm/Cargo.toml
+cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
 ```
+
+跨平台运行环境设计见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)，字节码规范见 [docs/字节码与虚拟机.md](docs/字节码与虚拟机.md)。当前 CI 覆盖 Windows、Linux、macOS；Rust VM 另有独立 CI。Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。
 
 ## 示例
 
