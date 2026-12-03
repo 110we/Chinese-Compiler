@@ -51,7 +51,7 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
-            self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
+            self.assertEqual(profile["unicode_knowledge"]["status"], "unreviewed")
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
 
