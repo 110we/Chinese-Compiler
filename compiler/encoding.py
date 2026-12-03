@@ -1,12 +1,12 @@
 """HZID 汉字稳定身份编码与双向编解码。"""
 from __future__ import annotations
 
-import re
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
-from .character_registry import DEFAULT_HANZI, CharacterRegistryError, iter_hanzi
+from .character_registry import CharacterRegistryError, iter_hanzi
 
 _HZID = re.compile(r"^HZ_([0-9A-F]{4,6})$")
 ENCODING_STANDARD = "HZID"
