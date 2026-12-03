@@ -33,7 +33,15 @@ class SemanticProfileTests(unittest.TestCase):
             )
             records = load_unihan(source)
             self.assertEqual(records["U+4E00"]["kDefinition"][0]["value"], "one; a; an")
-            self.assertEqual(records["U+4E00"]["kMandarin"][0]["version"], "18.0.0")\n            corpus = root / "hanzi.txt"\n            corpus.write_text("一\\n", encoding="utf-8")\n            output = root / "profiles.jsonl"\n            build_semantic_profiles(output, corpus, unihan_path=source)\n            profile = json.loads(output.read_text(encoding="utf-8"))\n            self.assertEqual(profile["lexical_meanings"]["external_glosses"][0]["value"], "one; a; an")\n            self.assertEqual(profile["pronunciation"]["options"][-1]["value"], "yī")\n            self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
+            self.assertEqual(records["U+4E00"]["kMandarin"][0]["version"], "18.0.0")
+            corpus = root / "hanzi.txt"
+            corpus.write_text("一\n", encoding="utf-8")
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, unihan_path=source)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(profile["lexical_meanings"]["external_glosses"][0]["value"], "one; a; an")
+            self.assertEqual(profile["pronunciation"]["options"][-1]["value"], "yī")
+            self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
 
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
