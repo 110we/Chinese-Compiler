@@ -260,4 +260,21 @@ mod tests {
         let result = add(VmValue::String("你好".into()), VmValue::String("世界".into())).unwrap();
         assert_eq!(result, VmValue::String("你好世界".into()));
     }
+
+    #[test]
+    fn performs_numeric_arithmetic() {
+        assert_eq!(numeric(VmValue::Integer(9), VmValue::Integer(4), "SUB").unwrap(), VmValue::Integer(5));
+        assert_eq!(numeric(VmValue::Integer(3), VmValue::Integer(4), "MUL").unwrap(), VmValue::Integer(12));
+        assert_eq!(numeric(VmValue::Integer(9), VmValue::Integer(2), "DIV").unwrap(), VmValue::Number(4.5));
+    }
+
+    #[test]
+    fn rejects_division_by_zero() {
+        assert!(numeric(VmValue::Integer(1), VmValue::Integer(0), "DIV").is_err());
+    }
+
+    #[test]
+    fn rejects_string_subtraction() {
+        assert!(numeric(VmValue::String("甲".into()), VmValue::String("乙".into()), "SUB").is_err());
+    }
 }
