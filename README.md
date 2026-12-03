@@ -66,7 +66,7 @@ cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
 runtime/rust-vm/target/release/zhong-vm --native build/hello.zhbc.json
 ```
 
-Termux 安装流程见 [docs/Termux安卓运行.md](docs/Termux安卓运行.md)。
+Termux 安装流程见 [docs/Termux安卓运行.md](docs/Termux安卓运行.md)。安装数据查找支持源码树、Python 安装 scheme、用户安装目录和 `CHINESE_COMPILER_DATA_DIR` 环境变量。
 
 ## 容器模式
 

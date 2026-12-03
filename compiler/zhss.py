@@ -3,19 +3,16 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from .paths import resolve_data_file
 
-ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_REGISTRY = ROOT / "data" / "semantics" / "zhss-core.json"
-INSTALLED_REGISTRY = Path(sys.prefix) / "share" / "chinese-native-compiler" / "semantics" / "zhss-core.json"
+DEFAULT_REGISTRY = resolve_data_file("semantics/zhss-core.json")
 ALLOWED_ZHBC_OPCODES = {"PUSH_CONST", "LOAD_NAME", "STORE_NAME", "ADD", "SUB", "MUL", "DIV", "EQ", "NE", "LT", "LE", "GT", "GE", "JUMP", "JUMP_IF_FALSE", "CALL", "RETURN", "PRINT", "HALT"}
 
 class ZHSSRegistryError(ValueError):
     """ZHSS registry is invalid or ambiguous."""
 
 def load_zhss_registry(path: Path | None = None) -> dict:
-    source = path or DEFAULT_REGISTRY
-    if path is None and not source.is_file():
-        source = INSTALLED_REGISTRY
+    source = path or resolve_data_file("semantics/zhss-core.json")
     try:
         value = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

@@ -14,20 +14,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+from compiler.paths import resolve_data_file
+
 
 class CompileError(Exception):
     pass
 
 
-DEFAULT_REGISTRY = Path(__file__).resolve().parents[1] / "data" / "semantics" / "registry.json"
+DEFAULT_REGISTRY = resolve_data_file("semantics/registry.json")
 
 
 def load_registry(path: Path | None = None) -> dict:
-    registry_path = path or DEFAULT_REGISTRY
-    if path is None and not registry_path.is_file():
-        installed_registry = Path(sys.prefix) / "share" / "chinese-native-compiler" / "semantics" / "registry.json"
-        if installed_registry.is_file():
-            registry_path = installed_registry
+    registry_path = path or resolve_data_file("semantics/registry.json")
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

@@ -40,4 +40,4 @@ echo
 echo "安装完成。执行 source ~/.bashrc"
 echo "测试：zhong 环境"
 echo "生成：zhong 字节码 ${INSTALL_DIR}/examples/hello.zhong -o ${INSTALL_DIR}/hello.zhbc.json"
-echo "Rust 运行：zhong-rs ${INSTALL_DIR}/hello.zhbc.json"
+echo "Rust 运行：zhong-rs ${INSTALL_DIR}/hello.zhbc.json"\necho "提示：若命令未找到，执行 source ~/.bashrc"

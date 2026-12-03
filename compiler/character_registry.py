@@ -10,10 +10,10 @@ import sys
 from pathlib import Path
 from typing import Iterator
 
-ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_HANZI = ROOT / "data" / "hanzi" / "hanzi.txt"
-DEFAULT_REGISTRY = ROOT / "data" / "semantics" / "registry.json"
-INSTALLED_DATA = Path(sys.prefix) / "share" / "chinese-native-compiler"
+from .paths import resolve_data_file
+
+DEFAULT_HANZI = resolve_data_file("hanzi/hanzi.txt")
+DEFAULT_REGISTRY = resolve_data_file("semantics/registry.json")
 
 
 class CharacterRegistryError(ValueError):
@@ -21,9 +21,7 @@ class CharacterRegistryError(ValueError):
 
 
 def _read_registry(path: Path | None = None) -> dict:
-    registry_path = path or DEFAULT_REGISTRY
-    if path is None and not registry_path.is_file():
-        registry_path = INSTALLED_DATA / "semantics" / "registry.json"
+    registry_path = path or resolve_data_file("semantics/registry.json")
     try:
         value = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -34,9 +32,7 @@ def _read_registry(path: Path | None = None) -> dict:
 
 
 def iter_hanzi(path: Path | None = None) -> Iterator[str]:
-    corpus_path = path or DEFAULT_HANZI
-    if path is None and not corpus_path.is_file():
-        corpus_path = INSTALLED_DATA / "hanzi" / "hanzi.txt"
+    corpus_path = path or resolve_data_file("hanzi/hanzi.txt")
     previous = -1
     seen: set[str] = set()
     try:

@@ -49,9 +49,17 @@
     cargo test
     cargo build --release
 
+## 安装数据定位
+
+安装器使用 `pip --user`。编译器会依次检查源码树、`CHINESE_COMPILER_DATA_DIR` 指定目录、Python 当前安装 scheme、用户安装目录和解释器安装目录，以定位汉字库及语义数据。若使用自定义数据目录，可设置：
+
+    export CHINESE_COMPILER_DATA_DIR="$HOME/.local/share/chinese-native-compiler"
+
+该目录应包含 `hanzi/hanzi.txt` 与 `semantics/registry.json`、`semantics/zhss-core.json` 等数据文件。通常无需手动设置。
+
 ## 当前边界
 
 - Rust VM 当前实现 ZHBC v1 指令：PUSH_CONST、LOAD_NAME、STORE_NAME、ADD、SUB、MUL、DIV、EQ、NE、LT、LE、GT、GE、JUMP、JUMP_IF_FALSE、CALL、RETURN、PRINT、HALT。
-- 尚未移植中文词法/语法分析器，也没有条件、循环、函数、输入输出流或系统调用。
+- 中文词法/语法分析器由 Python 前端执行；当前支持变量、显示、四则运算、比较、条件分支、循环、函数与返回值。Rust VM 执行编译后的 ZHBC，不负责解析中文源码。
 - Android 设备实测必须在 Termux 中完成；GitHub Linux CI 通过不等于 Android 设备实测通过。
 - Rust 的 Unicode 变量名校验覆盖汉字、字母、数字和下划线的常见标识符场景；后续与 Python 完整 Unicode 标识符规则对齐。
