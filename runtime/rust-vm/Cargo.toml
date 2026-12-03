@@ -1,0 +1,13 @@
+[package]
+name = "zhong-vm"
+version = "0.1.0"
+edition = "2021"
+description = "ZHBC v1 native virtual machine for the Chinese compiler"
+license = "MIT"
+
+[[bin]]
+name = "zhong-vm"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
