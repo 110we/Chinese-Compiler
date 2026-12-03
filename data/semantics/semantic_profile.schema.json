@@ -6,6 +6,7 @@
     "profile_version",
     "character",
     "symbol_id",
+    "encoding",
     "codepoint",
     "identity_status",
     "semantic_status",
@@ -30,6 +31,17 @@
     "symbol_id": {
       "type": "string",
       "pattern": "^HZ_[0-9A-F]{4,6}$"
+    },
+    "encoding": {
+      "type": "object",
+      "required": ["standard", "version", "value", "normalization"],
+      "properties": {
+        "standard": {"const": "HZID"},
+        "version": {"const": "1.0.0"},
+        "value": {"type": "string", "pattern": "^HZ_[0-9A-F]{4,6}$"},
+        "normalization": {"const": "none"}
+      },
+      "additionalProperties": false
     },
     "codepoint": {
       "type": "string",
