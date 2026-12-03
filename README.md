@@ -36,10 +36,10 @@ zhong 字符库 查询 龘
 生成全部汉字的结构化语义档案：
 
 ```bash
-zhong 语义库 建档 -o build/semantic-profiles.jsonl
+zhong 语义库 建档 -o build/semantic-profiles.jsonl\n# 可选：先下载并解压 Unicode Unihan 18.0.0，再指定 ZIP 或解压目录\nzhong 语义库 建档 --unihan data/external/Unihan.zip -o build/semantic-profiles.jsonl
 ```
 
-该命令为字库中的每个汉字输出一条档案，包含读音候选、字义证据、编程语义、组合规则和审核状态。未核实的字义不会被编造，也不会被映射成可执行指令。
+该命令为字库中的每个汉字输出一条档案。可选导入 Unicode Unihan 18.0.0 的英文释义与多语种读音属性，并保留来源、版本和属性名；这些资料不会自动成为编程语义或机器指令。
 
 ## 原生模式
 
