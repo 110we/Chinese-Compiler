@@ -73,7 +73,7 @@ class CompilerTests(unittest.TestCase):
             compiler.compile_source("执行()")
 
     def test_unary_operators_compile(self):
-        generated = compiler.compile_source('显示(-3)\\n显示(非假)')
+        generated = compiler.compile_source('显示(-3)\n显示(非假)')
         compile(generated, "<zhong>", "exec")
         self.assertIn("print((-3))", generated)
         self.assertIn("print((not False))", generated)
