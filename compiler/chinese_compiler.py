@@ -63,6 +63,16 @@ def validate_registry(registry: dict) -> dict:
         for option in meanings:
             if not isinstance(option, dict) or not option.get("id") or not option.get("meaning"):
                 raise CompileError(f"单字 {character!r} 存在无效含义选项")
+            if option.get("status") not in {"candidate", "active", "deprecated"}:
+                raise CompileError(f"单字 {character!r} 的含义状态无效")
+            codegen = option.get("codegen")
+            if codegen is not None:
+                if not isinstance(codegen, dict) or codegen.get("target") != "ZHBC":
+                    raise CompileError(f"单字 {character!r} 的代码生成目标必须为 ZHBC")
+                if not isinstance(codegen.get("opcode"), str) or not codegen["opcode"]:
+                    raise CompileError(f"单字 {character!r} 的代码生成定义缺少 opcode")
+                if codegen.get("status") not in {"candidate", "active"}:
+                    raise CompileError(f"单字 {character!r} 的代码生成状态无效")
             if option["id"] in meaning_ids:
                 raise CompileError(f"单字 {character!r} 的含义选项 ID 重复：{option['id']}")
             meaning_ids.add(option["id"])
