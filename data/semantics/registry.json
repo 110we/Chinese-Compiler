@@ -75,6 +75,13 @@
       "meaning": "布尔假值",
       "arity": "none",
       "status": "active"
+    },
+    "非": {
+      "token": "NOT",
+      "category": "operator",
+      "meaning": "布尔逻辑取反",
+      "arity": "one_expression",
+      "status": "active"
     }
   },
   "operators": {
