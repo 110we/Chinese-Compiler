@@ -1,0 +1,27 @@
+name: Rust 原生虚拟机验证
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust-vm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust 单元测试
+        run: cargo test --manifest-path runtime/rust-vm/Cargo.toml
+      - name: 构建 Rust 虚拟机
+        run: cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
+      - name: 生成 ZHBC v1 测试向量
+        run: python -m compiler.cli 字节码 examples/hello.zhong -o /tmp/hello.zhbc.json
+      - name: 使用 Rust VM 执行中文字节码
+        run: |
+          runtime/rust-vm/target/release/zhong-vm /tmp/hello.zhbc.json > /tmp/vm-output.txt
+          python -c "from pathlib import Path; actual=Path('/tmp/vm-output.txt').read_text(encoding='utf-8').strip(); expected='你好，世界'; print(actual); assert actual == expected"
