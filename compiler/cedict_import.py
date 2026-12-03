@@ -10,7 +10,7 @@ SOURCE_NAME = "CC-CEDICT"
 SOURCE_URL = "https://www.mdbg.net/chinese/dictionary?page=cc-cedict"
 SOURCE_LICENSE = "CC BY-SA 4.0"
 LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
-_ENTRY = re.compile(r"^(\\S+)\\s+(\\S+)\\s+\\[([^\\]]+)\\]\\s+/(.*)/\\s*$")
+_ENTRY = re.compile(r"^(\S+)\s+(\S+)\s+\[([^\]]+)\]\s+/(.*)/\s*$")
 
 
 class LexiconError(ValueError):
@@ -26,7 +26,7 @@ def _parse_line(line: str, line_number: int, release: str | None = None) -> dict
     if not definitions:
         return None
     syllables = pinyin.split()
-    identity = "\\0".join((traditional, simplified, pinyin, *definitions))
+    identity = "\0".join((traditional, simplified, pinyin, *definitions))
     entry_id = "CEDICT_" + hashlib.sha256(identity.encode("utf-8")).hexdigest()[:20].upper()
     return {
         "entry_id": entry_id,
@@ -53,7 +53,7 @@ def import_cedict(source: Path, output: Path) -> dict:
     count = duplicates = malformed = 0
     seen: set[str] = set()
     with source.open("r", encoding="utf-8-sig") as stream, output.open(
-        "w", encoding="utf-8", newline="\\n"
+        "w", encoding="utf-8", newline="\n"
     ) as target:
         for line_number, raw in enumerate(stream, 1):
             line = raw.strip()
@@ -70,7 +70,7 @@ def import_cedict(source: Path, output: Path) -> dict:
                 duplicates += 1
                 continue
             seen.add(record["entry_id"])
-            target.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            target.write(json.dumps(record, ensure_ascii=False) + "\n")
             count += 1
     if count == 0:
         output.unlink(missing_ok=True)

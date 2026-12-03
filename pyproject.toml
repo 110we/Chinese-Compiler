@@ -19,7 +19,7 @@ zhong = "compiler.cli:main"
 packages = ["compiler"]
 
 [tool.setuptools.data-files]
-"share/chinese-native-compiler/semantics" = ["data/semantics/registry.json", "data/semantics/zhss-core.json"]
+"share/chinese-native-compiler/semantics" = ["data/semantics/registry.json", "data/semantics/zhss-core.json", "data/semantics/CC-CEDICT-DATA-LICENSE.md"]
 "share/chinese-native-compiler/hanzi" = ["data/hanzi/hanzi.txt"]
 "share/chinese-native-compiler/encoding" = ["data/encoding/hzid-spec.json", "data/encoding/character-record.schema.json"]
 "share/chinese-native-compiler/ast" = ["data/ast/zhast-spec.json"]
