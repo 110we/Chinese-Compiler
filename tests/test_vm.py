@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from compiler.bytecode import compile_bytecode
+from compiler.chinese_compiler import CompileError
 from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_file, run_source
 
 
@@ -26,7 +27,7 @@ class VirtualMachineTests(unittest.TestCase):
         self.assertEqual(code[-1], ["HALT"])
 
     def test_unknown_variable_rejected(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(CompileError):
             compile_bytecode("显示(未定义)\n")
 
     def test_stack_underflow(self):
@@ -51,9 +52,41 @@ class VirtualMachineTests(unittest.TestCase):
     def test_unsupported_bytecode_version(self):
         with tempfile.TemporaryDirectory() as directory:
             artifact = Path(directory) / "future.zhbc.json"
-            artifact.write_text('{"format":"ZHBC","version":99,"instructions":[]}', encoding="utf-8")
+            artifact.write_text('{"format":"ZHBC","version":99,"instructions":[["HALT"]]}', encoding="utf-8")
             with self.assertRaises(VMError):
                 run_bytecode_file(artifact, io.StringIO())
+
+    def _assert_invalid_artifact(self, instructions, version=1):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "invalid.zhbc.json"
+            artifact.write_text(json.dumps({
+                "format": "ZHBC", "version": version, "instructions": instructions
+            }), encoding="utf-8")
+            with self.assertRaises(VMError):
+                run_bytecode_file(artifact, io.StringIO())
+
+    def test_rejects_boolean_version(self):
+        self._assert_invalid_artifact([["HALT"]], version=True)
+
+    def test_rejects_unknown_opcode(self):
+        self._assert_invalid_artifact([["EXECUTE", "anything"], ["HALT"]])
+
+    def test_rejects_non_string_variable_name(self):
+        self._assert_invalid_artifact([["LOAD_NAME", 123], ["HALT"]])
+
+    def test_rejects_compound_constant(self):
+        self._assert_invalid_artifact([["PUSH_CONST", {"x": 1}], ["PRINT"], ["HALT"]])
+
+    def test_rejects_boolean_constant(self):
+        self._assert_invalid_artifact([["PUSH_CONST", True], ["PRINT"], ["HALT"]])
+
+    def test_rejects_non_finite_constant(self):
+        self._assert_invalid_artifact([["PUSH_CONST", float("inf")], ["PRINT"], ["HALT"]])
+
+    def test_requires_single_final_halt_and_empty_stack(self):
+        self._assert_invalid_artifact([["HALT"], ["HALT"]])
+        self._assert_invalid_artifact([["PUSH_CONST", 1], ["HALT"]])
 
 
 if __name__ == "__main__":
