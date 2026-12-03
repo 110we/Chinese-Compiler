@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     profile_parser = commands.add_parser("语义库", aliases=["semantics"], help="为字库全部汉字建立语义档案")
     profile_commands = profile_parser.add_subparsers(dest="profile_command")
     profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
-    profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
+    profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")\n    profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
     args = parser.parse_args(argv)
 
     try:
@@ -91,9 +91,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in {"语义库", "semantics"}:
             if args.profile_command == "建档":
-                count = build_semantic_profiles(Path(args.output))
+                count = build_semantic_profiles(Path(args.output), unihan_path=Path(args.unihan) if args.unihan else None)
                 print(f"逐字语义档案生成完成：{count} 个汉字 -> {args.output}")
-                print("未有可靠字义依据的记录保持待核验，不会自动生成机器指令。")
+                print("Unihan 字典释义与读音保留来源；它们不会自动成为编程语义或机器指令。")
                 return 0
             profile_parser.print_help()
             return 0
