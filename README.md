@@ -81,7 +81,7 @@ cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
 
 ## 署名
 
-- 项目发起人：COXVBN 内核
+- 项目发起人：COXVBN
 - AI 协作与技术设计：ChatGPT（OpenAI）
 
 署名仅用于项目说明与贡献记录，不代表 OpenAI 对本项目的官方认证或背书。
