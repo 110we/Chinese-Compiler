@@ -90,12 +90,12 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             while i < len(source) and source[i] != quote:
                 if source[i] == "\n":
                     raise CompileError(f"{line}:{col}: 字符串不能直接跨行")
-                if source[i] == "\":
+                if source[i] == "\\":
                     i += 1
                     col += 1
                     if i >= len(source):
                         raise CompileError(f"{line}:{col}: 字符串转义不完整")
-                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\": "\", "'": "'", '"': '"'}
+                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
                     chars.append(escapes.get(source[i], source[i]))
                 else:
                     chars.append(source[i])
