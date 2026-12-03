@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .chinese_compiler import CompileError, compile_source
-from .vm import VMError, bytecode_json, run_source
+from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 
 
 def environment_report() -> int:
@@ -55,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
     bytecode_parser = commands.add_parser("字节码", aliases=["bytecode"], help="生成中文虚拟机字节码")
     bytecode_parser.add_argument("source")
     bytecode_parser.add_argument("-o", "--output")
+    run_bytecode_parser = commands.add_parser("运行字节码", aliases=["run-bytecode"], help="运行已编译的 ZHBC 字节码文件")
+    run_bytecode_parser.add_argument("source")
     args = parser.parse_args(argv)
 
     try:
@@ -68,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in {"运行", "run"}:
             return run_file(Path(args.source))
+        if args.command in {"运行字节码", "run-bytecode"}:
+            run_bytecode_file(Path(args.source))
+            return 0
         if args.command in {"字节码", "bytecode"}:
             source_path = Path(args.source)
             result = bytecode_json(source_path.read_text(encoding="utf-8"))
