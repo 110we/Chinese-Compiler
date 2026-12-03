@@ -17,3 +17,6 @@ zhong = "compiler.cli:main"
 
 [tool.setuptools]
 packages = ["compiler"]
+
+[tool.setuptools.data-files]
+"share/chinese-native-compiler/semantics" = ["data/semantics/registry.json"]
