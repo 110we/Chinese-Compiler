@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             result = bytecode_json(source_path.read_text(encoding="utf-8"))
             if args.output:
                 Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-                Path(args.output).write_text(result + "\n, encoding="utf-8")
+                Path(args.output).write_text(result + "\n", encoding="utf-8")
                 print(f"字节码已生成：{args.output}")
             else:
                 print(result)
