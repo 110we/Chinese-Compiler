@@ -53,6 +53,8 @@ def validate_zhss_registry(registry: dict) -> None:
         if item["origin"] != "ZHSS_PROJECT_DEFINED":
             raise ZHSSRegistryError(f"{semantic_id} 必须标记为项目自定义语义")
         codegen = item["codegen"]
+        if item["status"] == "active" and codegen is None:
+            raise ZHSSRegistryError(f"active 语义必须绑定已实现的 ZHBC codegen：{semantic_id}")
         if item["status"] != "active" and codegen is not None:
             raise ZHSSRegistryError(f"非 active 语义不得绑定可执行 codegen：{semantic_id}")
         if codegen is not None:

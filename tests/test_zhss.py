@@ -34,6 +34,12 @@ class ZHSSTests(unittest.TestCase):
         with self.assertRaises(ZHSSRegistryError):
             validate_zhss_registry(registry)
 
+    def test_active_entry_requires_codegen(self):
+        registry = load_zhss_registry()
+        registry["entries"][0]["status"] = "active"
+        with self.assertRaises(ZHSSRegistryError):
+            validate_zhss_registry(registry)
+
     def test_unsupported_opcode_is_rejected(self):
         registry = load_zhss_registry()
         registry["entries"][0]["status"] = "active"

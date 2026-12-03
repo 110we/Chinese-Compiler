@@ -92,5 +92,45 @@
         "additionalProperties": false
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "active"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "codegen": {
+            "type": "object",
+            "required": [
+              "target",
+              "opcode",
+              "status"
+            ],
+            "properties": {
+              "target": {
+                "const": "ZHBC"
+              },
+              "opcode": {
+                "type": "string"
+              },
+              "status": {
+                "const": "active"
+              }
+            }
+          }
+        },
+        "required": [
+          "codegen"
+        ]
+      }
+    }
+  ]
 }
