@@ -11,6 +11,7 @@ from .chinese_compiler import CompileError, compile_source
 from .character_registry import CharacterRegistryError, build_manifest, inspect_character
 from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
+from .semantic_profiles import build_semantic_profiles
 
 
 def environment_report() -> int:
@@ -69,6 +70,10 @@ def main(argv: list[str] | None = None) -> int:
     reading_parser = commands.add_parser("读音", aliases=["pronunciation"], help="列出或明确选择多音字读音")
     reading_parser.add_argument("character")
     reading_parser.add_argument("--选择", "--choose", dest="choice")
+    profile_parser = commands.add_parser("语义库", aliases=["semantics"], help="为字库全部汉字建立语义档案")
+    profile_commands = profile_parser.add_subparsers(dest="profile_command")
+    profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
+    profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
     args = parser.parse_args(argv)
 
     try:
@@ -83,6 +88,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(inspect_character(args.character), ensure_ascii=False, indent=2))
                 return 0
             character_parser.print_help()
+            return 0
+        if args.command in {"语义库", "semantics"}:
+            if args.profile_command == "建档":
+                count = build_semantic_profiles(Path(args.output))
+                print(f"逐字语义档案生成完成：{count} 个汉字 -> {args.output}")
+                print("未有可靠字义依据的记录保持待核验，不会自动生成机器指令。")
+                return 0
+            profile_parser.print_help()
             return 0
         if args.command in {"读音", "pronunciation"}:
             if args.choice is None:
