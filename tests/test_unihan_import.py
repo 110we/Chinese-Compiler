@@ -20,6 +20,9 @@ class UnihanImportTests(unittest.TestCase):
                 "U+4E00\tkDefinition\tone; a; an\n"
                 "U+4E00\tkMandarin\tyī\n"
                 "U+4E00\tkCantonese\tyat1\n"
+                "U+4E00\tkTraditionalVariant\tU+58F9\n"
+                "U+4E00\tkRSUnicode\t1.1\n"
+                "U+4E00\tkTotalStrokes\t1\n"
                 "U+4E00\tkIRG_GSource\tG0- yi\n"
                 "not-a-codepoint\tkDefinition\tignored\n"
                 "U+4E8C\tkDefinition\ttwo\n",
@@ -28,7 +31,7 @@ class UnihanImportTests(unittest.TestCase):
             records = load_unihan(source)
 
         self.assertEqual(set(records), {"U+4E00", "U+4E8C"})
-        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese"})
+        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese", "kTraditionalVariant", "kRSUnicode", "kTotalStrokes"})
         item = records["U+4E00"]["kDefinition"][0]
         self.assertEqual(item["value"], "one; a; an")
         self.assertEqual(item["version"], UNIHAN_VERSION)
