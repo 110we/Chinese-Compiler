@@ -73,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     encoding_commands = encoding_parser.add_subparsers(dest="encoding_command")
     encode_parser = encoding_commands.add_parser("编码", help="将一个汉字编码为 HZID")
     encode_parser.add_argument("character")
+    encode_parser.add_argument("--字库", dest="hanzi_path")
     decode_parser = encoding_commands.add_parser("解码", help="将 HZID 解码为汉字")
     decode_parser.add_argument("symbol_id")
     decode_parser.add_argument("--字库", dest="hanzi_path")
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in {"编码库", "encoding"}:
             if args.encoding_command == "编码":
-                print(json.dumps(encode_character(args.character), ensure_ascii=False, indent=2))
+                print(json.dumps(encode_character(args.character, Path(args.hanzi_path) if args.hanzi_path else None), ensure_ascii=False, indent=2))
                 return 0
             if args.encoding_command == "解码":
                 print(json.dumps({"symbol_id": args.symbol_id, "character": decode_symbol_id(
