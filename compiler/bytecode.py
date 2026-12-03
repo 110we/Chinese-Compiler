@@ -36,7 +36,7 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
 
     def statements(body: list[Node]) -> None:
         for node in body:
-            if node.kind == "assign":
+            if node.kind in {"assign", "reassign"}:
                 expression(node.children[0]); code.append(["STORE_NAME",str(node.value)])
             elif node.kind == "show":
                 expression(node.children[0]); code.append(["PRINT"])
