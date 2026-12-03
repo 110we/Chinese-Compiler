@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"字节码已生成：{args.output}")
             else:
                 print(result)
+            return 0
         parser.print_help()
         return 0
     except (OSError, UnicodeError, CompileError, VMError) as exc:
