@@ -1,11 +1,12 @@
 import importlib.util
-import tempfile
+import sys
 import unittest
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).parents[1] / "compiler" / "chinese_compiler.py"
 SPEC = importlib.util.spec_from_file_location("chinese_compiler", MODULE_PATH)
 compiler = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = compiler
 SPEC.loader.exec_module(compiler)
 
 
