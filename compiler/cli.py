@@ -10,6 +10,7 @@ from pathlib import Path
 from .chinese_compiler import CompileError, compile_source
 from .character_registry import CharacterRegistryError, build_manifest, inspect_character
 from .vm import VMError, bytecode_json, run_bytecode_file, run_source
+from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
 
 
 def environment_report() -> int:
@@ -65,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     manifest_parser.add_argument("-o", "--output", default="build/hanzi-manifest.jsonl")
     inspect_parser = character_commands.add_parser("查询", help="查看单个汉字的身份编号、读音与语义状态")
     inspect_parser.add_argument("character")
+    reading_parser = commands.add_parser("读音", aliases=["pronunciation"], help="列出或明确选择多音字读音")
+    reading_parser.add_argument("character")
+    reading_parser.add_argument("--选择", "--choose", dest="choice")
     args = parser.parse_args(argv)
 
     try:
@@ -79,6 +83,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(inspect_character(args.character), ensure_ascii=False, indent=2))
                 return 0
             character_parser.print_help()
+            return 0
+        if args.command in {"读音", "pronunciation"}:
+            if args.choice is None:
+                options = pronunciation_options(args.character)
+                if not options:
+                    raise PronunciationError(f"字符“{args.character}”尚无已登记读音")
+                print(json.dumps(options, ensure_ascii=False, indent=2))
+                if len(options) > 1:
+                    print("该字存在多个读音；请使用 --选择 <读音ID或拼音> 明确选择。")
+                return 0
+            selected = select_pronunciation(args.character, args.choice)
+            print(json.dumps({"character": args.character, "selected": selected}, ensure_ascii=False, indent=2))
             return 0
         if args.command in {"编译", "compile"}:
             source = Path(args.source)
@@ -103,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
