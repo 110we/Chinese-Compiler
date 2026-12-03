@@ -12,11 +12,11 @@ from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_fil
 class VirtualMachineTests(unittest.TestCase):
     def test_unary_operators_in_python_vm(self):
         output = io.StringIO()
-        run_source("显示(-3)\\n显示(非假)\\n", output)
-        self.assertEqual(output.getvalue(), "-3\\nTrue\\n")
+        run_source("显示(-3)\n显示(非假)\n", output)
+        self.assertEqual(output.getvalue(), "-3\nTrue\n")
 
     def test_unary_opcodes_are_emitted(self):
-        code = compile_bytecode("显示(-3)\\n显示(非假)\\n")
+        code = compile_bytecode("显示(-3)\n显示(非假)\n")
         self.assertIn(["NEG"], code)
         self.assertIn(["NOT"], code)
 
