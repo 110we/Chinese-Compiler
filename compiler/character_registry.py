@@ -80,6 +80,12 @@ def character_record(character: str, registry: dict) -> dict:
     return {
         "character": character,
         "symbol_id": f"HZ_{ord(character):04X}",
+        "encoding": {
+            "standard": "HZID",
+            "version": "1.0.0",
+            "value": f"HZ_{ord(character):04X}",
+            "normalization": "none",
+        },
         "codepoint": f"U+{ord(character):04X}",
         "unicode_name": unicodedata.name(character, None),
         "runtime_unicode_category": unicodedata.category(character),
