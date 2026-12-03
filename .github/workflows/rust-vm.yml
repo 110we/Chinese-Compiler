@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-vm:
     runs-on: ubuntu-latest
@@ -36,3 +40,11 @@ jobs:
           runtime/rust-vm/target/release/zhong-vm --container /tmp/hello.zhbc.json > /tmp/container.txt
           grep -Fx '你好，世界' /tmp/container.txt
           cmp /tmp/native.txt /tmp/container.txt
+      - name: 验证一元运算与变量重新赋值
+        run: |
+          zhong 字节码 examples/unary-and-assignment.zhong -o /tmp/unary.zhbc.json
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/unary.zhbc.json > /tmp/unary-native.txt
+          grep -Fx -- '-1' /tmp/unary-native.txt
+          grep -Fx '中文逻辑取反与循环赋值可用' /tmp/unary-native.txt
+          runtime/rust-vm/target/release/zhong-vm --container /tmp/unary.zhbc.json > /tmp/unary-container.txt
+          cmp /tmp/unary-native.txt /tmp/unary-container.txt
