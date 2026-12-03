@@ -6,6 +6,7 @@ from compiler.encoding import (
     EncodingError,
     decode_symbol_id,
     encode_character,
+    build_encoding_manifest,
     validate_encoding_library,
 )
 
@@ -31,6 +32,17 @@ class EncodingTests(unittest.TestCase):
             corpus.write_text("中\n", encoding="utf-8")
             with self.assertRaises(EncodingError):
                 decode_symbol_id("HZ_6587", corpus)
+
+    def test_builds_one_hzid_record_per_character(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("一\\n中\\n𠀀\\n", encoding="utf-8")
+            output = root / "hzid.jsonl"
+            count = build_encoding_manifest(output, corpus)
+            rows = [__import__("json").loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(count, 3)
+            self.assertEqual([row["symbol_id"] for row in rows], ["HZ_4E00", "HZ_4E2D", "HZ_20000"])
 
     def test_validate_small_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
