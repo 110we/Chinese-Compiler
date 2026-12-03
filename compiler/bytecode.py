@@ -17,6 +17,9 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
             code.append(["PUSH_CONST", node.value])
         elif node.kind == "name":
             code.append(["LOAD_NAME", node.value])
+        elif node.kind in {"negate", "logical_not"}:
+            expression(node.children[0])
+            code.append(["NEG" if node.kind == "negate" else "NOT"])
         elif node.kind == "call":
             for arg in node.children or []: expression(arg)
             if node.value not in functions: raise CompileError(f"函数尚未定义：{node.value}")
