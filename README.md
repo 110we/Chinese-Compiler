@@ -28,6 +28,7 @@ HZID 1.0.0 为汉字库中的每个字符提供可逆、稳定的身份编码。
 ```bash
 zhong 编码库 编码 中
 zhong 编码库 解码 HZ_4E2D
+zhong 编码库 生成 -o build/hzid-map.jsonl
 zhong 编码库 校验
 ```
 
