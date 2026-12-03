@@ -1,13 +1,16 @@
 {
   "language": "中文原生编程语言",
   "language_version": "0.2.0",
-  "registry_version": 1,
+  "registry_version": 2,
   "character_policy": {
     "default_status": "未定义",
     "allow_single_character_semantics": true,
     "allow_combined_word_semantics": true,
     "require_explicit_definition": true,
-    "note": "Unicode 字符属性不自动等于程序语义。每个单字或组合词的语言含义必须显式登记。"
+    "note": "Unicode 字符属性不自动等于程序语义。每个单字或组合词的语言含义必须显式登记。 多音、多义字符必须提供可选项；上下文无法唯一确定时要求明确选择。",
+    "pronunciation_selection": "context_then_explicit",
+    "meaning_selection": "context_then_explicit",
+    "ambiguity_fallback": "require_explicit_choice"
   },
   "keywords": {
     "变量": {
@@ -37,9 +40,122 @@
       "status": "active"
     }
   },
-  "single_characters": {},
+  "single_characters": {
+    "行": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xing2",
+          "pinyin": "xíng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "hang2",
+          "pinyin": "háng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "重": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhong4",
+          "pinyin": "zhòng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "chong2",
+          "pinyin": "chóng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "乐": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "le4",
+          "pinyin": "lè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "yue4",
+          "pinyin": "yuè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "长": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chang2",
+          "pinyin": "cháng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "zhang3",
+          "pinyin": "zhǎng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "得": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "de2",
+          "pinyin": "dé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "dei3",
+          "pinyin": "děi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "de轻声",
+          "pinyin": "de",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    }
+  },
   "combined_words": {
-    "变量": ["变", "量"],
-    "显示": ["显", "示"]
+    "变量": [
+      "变",
+      "量"
+    ],
+    "显示": [
+      "显",
+      "示"
+    ]
   }
 }
