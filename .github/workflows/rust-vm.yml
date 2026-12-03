@@ -50,3 +50,13 @@ jobs:
           grep -Fx '中文逻辑取反与循环赋值可用' /tmp/unary-native.txt
           runtime/rust-vm/target/release/zhong-vm --container /tmp/unary.zhbc.json > /tmp/unary-container.txt
           cmp /tmp/unary-native.txt /tmp/unary-container.txt
+      - name: 验证取模运算
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
+        run: |
+          zhong 字节码 examples/modulo.zhong -o /tmp/modulo.zhbc.json
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/modulo.zhbc.json > /tmp/modulo-native.txt
+          grep -Fx '2' /tmp/modulo-native.txt
+          grep -Fx '3' /tmp/modulo-native.txt
+          runtime/rust-vm/target/release/zhong-vm --container /tmp/modulo.zhbc.json > /tmp/modulo-container.txt
+          cmp /tmp/modulo-native.txt /tmp/modulo-container.txt
