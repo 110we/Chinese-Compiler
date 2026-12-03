@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""中文原生编程语言的首版字符分析器与编译器。
+
+当前后端生成 Python 源码；不执行生成结果，除非用户自行运行输出文件。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+
+class CompileError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Token:
+    kind: str
+    value: str
+    line: int
+    column: int
+
+
+def is_han_or_identifier_start(ch: str) -> bool:
+    if ch == "_":
+        return True
+    category = unicodedata.category(ch)
+    return category.startswith("L")
+
+
+def is_identifier_continue(ch: str) -> bool:
+    return is_han_or_identifier_start(ch) or unicodedata.category(ch).startswith("N")
+
+
+def tokenize(source: str) -> list[Token]:
+    tokens: list[Token] = []
+    i, line, col = 0, 1, 1
+    punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
+    while i < len(source):
+        ch = source[i]
+        if ch in " \t\r":
+            i += 1
+            col += 1
+            continue
+        if ch == "\n":
+            tokens.append(Token("NEWLINE", "\n", line, col))
+            i += 1
+            line += 1
+            col = 1
+            continue
+        if ch == "#":
+            while i < len(source) and source[i] != "\n":
+                i += 1
+                col += 1
+            continue
+        if ch in ("'", '"'):
+            quote, start_line, start_col = ch, line, col
+            i += 1
+            col += 1
+            chars: list[str] = []
+            while i < len(source) and source[i] != quote:
+                if source[i] == "\n":
+                    raise CompileError(f"{line}:{col}: 字符串不能直接跨行")
+                if source[i] == "\\":
+                    i += 1
+                    col += 1
+                    if i >= len(source):
+                        raise CompileError(f"{line}:{col}: 字符串转义不完整")
+                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
+                    chars.append(escapes.get(source[i], source[i]))
+                else:
+                    chars.append(source[i])
+                i += 1
+                col += 1
+            if i >= len(source):
+                raise CompileError(f"{start_line}:{start_col}: 字符串缺少结束引号")
+            i += 1
+            col += 1
+            tokens.append(Token("STRING", "".join(chars), start_line, start_col))
+            continue
+        if ch.isdigit():
+            start, start_col = i, col
+            while i < len(source) and (source[i].isdigit() or source[i] == "."):
+                i += 1
+                col += 1
+            tokens.append(Token("NUMBER", source[start:i], line, start_col))
+            continue
+        if is_han_or_identifier_start(ch):
+            start, start_col = i, col
+            while i < len(source) and is_identifier_continue(source[i]):
+                i += 1
+                col += 1
+            value = source[start:i]
+            kind = {"变量": "VAR", "显示": "SHOW"}.get(value, "IDENT")
+            tokens.append(Token(kind, value, line, start_col))
+            continue
+        if ch in punctuation:
+            tokens.append(Token(punctuation[ch], ch, line, col))
+            i += 1
+            col += 1
+            continue
+        raise CompileError(f"{line}:{col}: 不支持的字符 {ch!r}")
+    tokens.append(Token("EOF", "", line, col))
+    return tokens
+
+
+@dataclass
+class Node:
+    kind: str
+    value: object = None
+    children: list["Node"] | None = None
+
+
+class Parser:
+    def __init__(self, tokens: list[Token]):
+        self.tokens = tokens
+        self.pos = 0
+
+    def current(self) -> Token:
+        return self.tokens[self.pos]
+
+    def take(self, kind: str) -> Token:
+        token = self.current()
+        if token.kind != kind:
+            raise CompileError(
+                f"{token.line}:{token.column}: 需要 {kind}，实际得到 {token.value or token.kind}"
+            )
+        self.pos += 1
+        return token
+
+    def parse(self) -> list[Node]:
+        statements: list[Node] = []
+        while self.current().kind != "EOF":
+            if self.current().kind == "NEWLINE":
+                self.pos += 1
+                continue
+            statements.append(self.statement())
+            if self.current().kind == "NEWLINE":
+                while self.current().kind == "NEWLINE":
+                    self.pos += 1
+            elif self.current().kind != "EOF":
+                token = self.current()
+                raise CompileError(f"{token.line}:{token.column}: 每条语句必须独占一行")
+        return statements
+
+    def statement(self) -> Node:
+        if self.current().kind == "VAR":
+            self.take("VAR")
+            name = self.take("IDENT").value
+            self.take("EQUAL")
+            return Node("assign", name, [self.expression()])
+        if self.current().kind == "SHOW":
+            self.take("SHOW")
+            self.take("LPAREN")
+            expr = self.expression()
+            self.take("RPAREN")
+            return Node("show", children=[expr])
+        token = self.current()
+        raise CompileError(f"{token.line}:{token.column}: 不认识的语句 {token.value!r}")
+
+    def expression(self) -> Node:
+        parts = [self.term()]
+        while self.current().kind == "PLUS":
+            self.take("PLUS")
+            parts.append(self.term())
+        return parts[0] if len(parts) == 1 else Node("add", children=parts)
+
+    def term(self) -> Node:
+        token = self.current()
+        if token.kind == "STRING":
+            self.pos += 1
+            return Node("string", token.value)
+        if token.kind == "NUMBER":
+            self.pos += 1
+            try:
+                value = float(token.value) if "." in token.value else int(token.value)
+            except ValueError:
+                raise CompileError(f"{token.line}:{token.column}: 数字格式错误 {token.value!r}")
+            return Node("number", value)
+        if token.kind == "IDENT":
+            self.pos += 1
+            return Node("name", token.value)
+        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字或变量")
+
+
+def py_expr(node: Node) -> str:
+    if node.kind == "string":
+        return repr(node.value)
+    if node.kind == "number":
+        return repr(node.value)
+    if node.kind == "name":
+        return str(node.value)
+    if node.kind == "add":
+        return " + ".join(py_expr(child) for child in (node.children or []))
+    raise CompileError(f"无法生成表达式：{node.kind}")
+
+
+def compile_source(source: str) -> str:
+    ast = Parser(tokenize(source)).parse()
+    output = ["# 由中文原生编译器生成；请检查后再运行。"]
+    defined: set[str] = set()
+    for node in ast:
+        if node.kind == "assign":
+            name = str(node.value)
+            output.append(f"{name} = {py_expr((node.children or [])[0])}")
+            defined.add(name)
+        elif node.kind == "show":
+            output.append(f"print({py_expr((node.children or [])[0])})")
+        else:
+            raise CompileError(f"未知语句节点：{node.kind}")
+    # 在编译期检查简单的未定义变量引用。
+    for node in ast:
+        expressions = node.children or []
+        for expr in expressions:
+            for name in walk_names(expr):
+                if name not in defined:
+                    raise CompileError(f"变量尚未定义：{name}")
+    return "\n".join(output) + "\n"
+
+
+def walk_names(node: Node) -> Iterable[str]:
+    if node.kind == "name":
+        yield str(node.value)
+    for child in node.children or []:
+        yield from walk_names(child)
+
+
+def analyze_hanzi(path: Path, output: Path) -> int:
+    count = 0
+    with path.open("r", encoding="utf-8") as source, output.open("w", encoding="utf-8") as target:
+        for line_number, line in enumerate(source, 1):
+            ch = line.rstrip("\r\n")
+            if not ch:
+                continue
+            if len(ch) != 1 or not unicodedata.category(ch).startswith("Lo"):
+                raise CompileError(f"字库第 {line_number} 行不是单个汉字类字符：{ch!r}")
+            record = {
+                "字符": ch,
+                "码位": f"U+{ord(ch):04X}",
+                "Unicode名称": unicodedata.name(ch, "未命名字符"),
+                "通用类别": unicodedata.category(ch),
+            }
+            target.write(json.dumps(record, ensure_ascii=False) + "\n")
+            count += 1
+    return count
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="中文原生编程语言：字符分析与编译器")
+    parser.add_argument("source", nargs="?", help="中文源文件路径")
+    parser.add_argument("-o", "--output", help="输出文件路径")
+    parser.add_argument("--analyze", metavar="HANZI_FILE", help="逐字解析汉字库并输出 JSONL")
+    args = parser.parse_args()
+
+    try:
+        if args.analyze:
+            output = Path(args.output or "hanzi-analysis.jsonl")
+            count = analyze_hanzi(Path(args.analyze), output)
+            print(f"完成：解析 {count} 个字符，输出到 {output}")
+            return 0
+        if not args.source:
+            parser.error("请提供源文件，或使用 --analyze")
+        source_path = Path(args.source)
+        source = source_path.read_text(encoding="utf-8")
+        generated = compile_source(source)
+        output = Path(args.output or source_path.with_suffix(".py"))
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(generated, encoding="utf-8")
+        print(f"编译完成：{output}")
+        return 0
+    except (OSError, CompileError) as exc:
+        print(f"编译失败：{exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
