@@ -7,7 +7,7 @@
 1. **汉字字符库**：`data/hanzi/hanzi.txt`，每行一个 Unicode 统一汉字。
 2. **字符解析**：编译器可逐字读取字符，提取码位、Unicode 名称和通用类别。
 3. **语言语法**：首版支持变量赋值、显示语句、字符串、数字、变量引用和加法。
-4. **编译后端**：首版生成 Python 源码，作为可验证的中间落地后端；暂不声称已生成原生机器码。
+4. **执行引擎**：中文程序默认编译为栈式字节码，由内置虚拟机解释执行；Python 源码生成后端仍保留。当前虚拟机由 Python 宿主实现，尚非独立原生运行时。
 
 ## 快速开始
 
@@ -30,7 +30,7 @@ python -m compiler.cli 环境
 python -m compiler.cli 运行 examples/hello.zhong
 ```
 
-跨平台运行环境设计与支持边界见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)。当前 CI 覆盖 Windows、Linux、macOS；Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。虚拟机字节码设计见 `compiler/bytecode.py` 与 `compiler/vm.py`。
+跨平台运行环境设计与支持边界见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)，字节码指令集与虚拟机说明见 [docs/字节码与虚拟机.md](docs/字节码与虚拟机.md)。当前 CI 覆盖 Windows、Linux、macOS；Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。虚拟机字节码设计见 `compiler/bytecode.py` 与 `compiler/vm.py`。
 
 解析整个汉字库并生成逐字 Unicode 分析记录：
 
