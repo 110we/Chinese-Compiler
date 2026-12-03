@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
@@ -36,6 +40,9 @@ jobs:
         run: |
           python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
           python build/hello.py
+          zhong 运行 examples/unary-and-assignment.zhong
+          zhong 字节码 examples/unary-and-assignment.zhong -o build/unary.zhbc.json
+          zhong 运行字节码 build/unary.zhbc.json
       - name: 逐字编译完整汉字库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |
