@@ -1,0 +1,60 @@
+"""为字符库中的每个汉字建立结构化语义档案。"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .character_registry import _read_registry, character_record, iter_hanzi
+
+PROFILE_VERSION = 1
+
+
+def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
+                            registry_path: Path | None = None) -> int:
+    """生成全量 JSONL 档案；无可靠依据的语义保持待核验。"""
+    registry = _read_registry(registry_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with output.open("w", encoding="utf-8", newline="\n") as target:
+        for character in iter_hanzi(hanzi_path):
+            record = character_record(character, registry)
+            meanings = record["meaning_options"]
+            active = [item for item in meanings if item.get("status") == "active"]
+            profile = {
+                "profile_version": PROFILE_VERSION,
+                "character": character,
+                "symbol_id": record["symbol_id"],
+                "codepoint": record["codepoint"],
+                "unicode_name": record["unicode_name"],
+                "identity_status": "registered",
+                "semantic_status": record["semantic_status"],
+                "pronunciation": {
+                    "status": "registered_candidates" if record["reading_options"] else "unreviewed",
+                    "options": record["reading_options"],
+                    "source": "project_registry" if record["reading_options"] else None,
+                },
+                "lexical_meanings": {
+                    "status": "registered" if meanings else "unreviewed",
+                    "options": meanings,
+                    "evidence": [],
+                },
+                "programming_semantics": {
+                    "status": "active" if active else "unassigned",
+                    "options": active,
+                },
+                "composition": {
+                    "status": "unreviewed",
+                    "word_entries": [],
+                    "matching": "longest_match",
+                },
+                "context_rules": [],
+                "codegen": record["codegen"],
+                "review": {
+                    "status": "pending" if not active else "reviewed",
+                    "requires_dictionary_evidence": True,
+                    "requires_semantic_approval": True,
+                },
+            }
+            target.write(json.dumps(profile, ensure_ascii=False) + "\n")
+            count += 1
+    return count
