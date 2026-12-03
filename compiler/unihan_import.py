@@ -13,6 +13,12 @@ READING_PROPERTIES = {
     "kMandarin", "kHanyuPinyin", "kCantonese", "kJapaneseOn",
     "kJapaneseKun", "kKorean", "kTang",
 }
+VARIANT_PROPERTIES = {
+    "kTraditionalVariant", "kSimplifiedVariant", "kZVariant", "kCompatibilityVariant",
+}
+STRUCTURE_PROPERTIES = {"kRSUnicode", "kTotalStrokes", "kIICore"}
+KNOWLEDGE_PROPERTIES = VARIANT_PROPERTIES | STRUCTURE_PROPERTIES
+SUPPORTED_PROPERTIES = MEANING_PROPERTIES | READING_PROPERTIES | KNOWLEDGE_PROPERTIES
 
 
 def _iter_lines(source: Path) -> Iterable[str]:
@@ -40,7 +46,7 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
         if len(parts) != 3:
             continue
         codepoint, prop, value = parts
-        if not codepoint.startswith("U+") or prop not in MEANING_PROPERTIES | READING_PROPERTIES:
+        if not codepoint.startswith("U+") or prop not in SUPPORTED_PROPERTIES:
             continue
         bucket = records.setdefault(codepoint.upper(), {})
         bucket.setdefault(prop, []).append({
