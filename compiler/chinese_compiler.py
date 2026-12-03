@@ -241,13 +241,18 @@ def analyze_hanzi(path: Path, output: Path) -> int:
             ch = line.rstrip("\r\n")
             if not ch:
                 continue
-            if len(ch) != 1 or not unicodedata.category(ch).startswith("Lo"):
-                raise CompileError(f"字库第 {line_number} 行不是单个汉字类字符：{ch!r}")
+            if len(ch) != 1:
+                raise CompileError(f"字库第 {line_number} 行不是单个 Unicode 字符：{ch!r}")
+            # 字库按 Unicode 18.0 构建；运行环境自带的 unicodedata 可能较旧，
+            # 因此较新扩展区字符可能暂时显示为 Cn（未分配），不能据此误删。
+            category = unicodedata.category(ch)
+            if not (category.startswith("Lo") or category == "Cn"):
+                raise CompileError(f"字库第 {line_number} 行不是汉字类字符：{ch!r}")
             record = {
                 "字符": ch,
                 "码位": f"U+{ord(ch):04X}",
-                "Unicode名称": unicodedata.name(ch, "未命名字符"),
-                "通用类别": unicodedata.category(ch),
+                "Unicode名称": unicodedata.name(ch, "当前 Python Unicode 数据库未收录"),
+                "通用类别": category,
             }
             target.write(json.dumps(record, ensure_ascii=False) + "\n")
             count += 1
