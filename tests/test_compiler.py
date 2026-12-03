@@ -23,6 +23,9 @@ class CompilerTests(unittest.TestCase):
     def test_undefined_variable(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(不存在)")
+    def test_grouped_expression(self):
+        result = compiler.compile_source('显示(("甲" + "乙"))')
+        self.assertIn("print('甲' + '乙')", result)
 
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):
