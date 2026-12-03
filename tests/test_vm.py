@@ -10,6 +10,12 @@ from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_fil
 
 
 class VirtualMachineTests(unittest.TestCase):
+    def test_variable_reassignment_executes_in_vm(self):
+        output = io.StringIO()
+        variables = run_source("变量 数 = 1\\n数 = 数 + 1\\n显示(数)\\n", output)
+        self.assertEqual(output.getvalue(), "2\\n")
+        self.assertEqual(variables["数"], 2)
+
     def test_unary_operators_in_python_vm(self):
         output = io.StringIO()
         run_source("显示(-3)\n显示(非假)\n", output)
