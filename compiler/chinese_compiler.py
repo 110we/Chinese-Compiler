@@ -48,6 +48,8 @@ def validate_registry(registry: dict) -> dict:
     for character, definition in single_characters.items():
         if len(character) != 1 or not isinstance(definition, dict):
             raise CompileError(f"单字语义定义无效：{character!r}")
+        if definition.get("status", "未定义") not in {"未定义", "candidate", "active", "deprecated"}:
+            raise CompileError(f"单字 {character!r} 的语义状态无效")
         readings = definition.get("reading_options", [])
         meanings = definition.get("meaning_options", [])
         if not isinstance(readings, list) or not isinstance(meanings, list):
@@ -65,6 +67,9 @@ def validate_registry(registry: dict) -> dict:
                 raise CompileError(f"单字 {character!r} 存在无效含义选项")
             if option.get("status") not in {"candidate", "active", "deprecated"}:
                 raise CompileError(f"单字 {character!r} 的含义状态无效")
+            token = option.get("token")
+            if token is not None and (not isinstance(token, str) or not token):
+                raise CompileError(f"单字 {character!r} 的 token 定义无效")
             codegen = option.get("codegen")
             if codegen is not None:
                 if not isinstance(codegen, dict) or codegen.get("target") != "ZHBC":
