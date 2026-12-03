@@ -13,6 +13,7 @@ from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
 from .semantic_profiles import build_semantic_profiles
 from .zhss import ZHSSRegistryError, list_zhss, query_zhss
+from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library
 
 
 def environment_report() -> int:
@@ -68,6 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     manifest_parser.add_argument("-o", "--output", default="build/hanzi-manifest.jsonl")
     inspect_parser = character_commands.add_parser("查询", help="查看单个汉字的身份编号、读音与语义状态")
     inspect_parser.add_argument("character")
+    encoding_parser = commands.add_parser("编码库", aliases=["encoding"], help="查询、解码和校验 HZID 汉字身份编码")
+    encoding_commands = encoding_parser.add_subparsers(dest="encoding_command")
+    encode_parser = encoding_commands.add_parser("编码", help="将一个汉字编码为 HZID")
+    encode_parser.add_argument("character")
+    decode_parser = encoding_commands.add_parser("解码", help="将 HZID 解码为汉字")
+    decode_parser.add_argument("symbol_id")
+    decode_parser.add_argument("--字库", dest="hanzi_path")
+    validate_parser = encoding_commands.add_parser("校验", help="校验汉字库与 HZID 双向编码")
+    validate_parser.add_argument("--字库", dest="hanzi_path")
+    validate_parser.add_argument("--预期数量", dest="expected_count", type=int, default=101997)
+
     reading_parser = commands.add_parser("读音", aliases=["pronunciation"], help="列出或明确选择多音字读音")
     reading_parser.add_argument("character")
     reading_parser.add_argument("--选择", "--choose", dest="choice")
@@ -110,6 +122,24 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             profile_parser.print_help()
             return 0
+        if args.command in {"编码库", "encoding"}:
+            if args.encoding_command == "编码":
+                print(json.dumps(encode_character(args.character), ensure_ascii=False, indent=2))
+                return 0
+            if args.encoding_command == "解码":
+                print(json.dumps({"symbol_id": args.symbol_id, "character": decode_symbol_id(
+                    args.symbol_id, Path(args.hanzi_path) if args.hanzi_path else None
+                )}, ensure_ascii=False, indent=2))
+                return 0
+            if args.encoding_command == "校验":
+                report = validate_encoding_library(
+                    Path(args.hanzi_path) if args.hanzi_path else None,
+                    expected_count=args.expected_count,
+                )
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+                return 0
+            encoding_parser.print_help()
+            return 0
         if args.command in {"读音", "pronunciation"}:
             if args.choice is None:
                 options = pronunciation_options(args.character)
@@ -145,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
