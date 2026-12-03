@@ -22,6 +22,7 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profiles[0]["encoding"]["standard"], "HZID")
             self.assertEqual(profiles[0]["encoding"]["value"], "HZ_4E00")
             self.assertEqual(profiles[0]["lexical_meanings"]["status"], "unreviewed")
+            self.assertEqual(profiles[0]["unicode_knowledge"]["status"], "unreviewed")
             self.assertEqual(profiles[1]["pronunciation"]["status"], "registered_candidates")
             self.assertIsNone(profiles[2]["codegen"])
             self.assertEqual(profiles[2]["zhss"]["status"], "unassigned")
@@ -50,6 +51,9 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
+            self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
+            self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
+            self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
 
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
