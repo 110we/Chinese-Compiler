@@ -43,6 +43,27 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显(1)")
 
+    def test_polyphonic_character_has_multiple_reading_choices(self):
+        registry = compiler.load_registry()
+        options = registry["single_characters"]["行"]["reading_options"]
+        self.assertGreaterEqual(len(options), 2)
+        self.assertEqual({item["pinyin"] for item in options}, {"xíng", "háng"})
+
+    def test_single_character_meanings_are_separate_from_readings(self):
+        registry = compiler.load_registry()
+        definition = registry["single_characters"]["重"]
+        self.assertGreaterEqual(len(definition["reading_options"]), 2)
+        self.assertEqual(definition["meaning_options"], [])
+        self.assertEqual(definition["status"], "candidate")
+
+    def test_invalid_duplicate_reading_option_is_rejected(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["行"]["reading_options"].append(
+            dict(registry["single_characters"]["行"]["reading_options"][0])
+        )
+        with self.assertRaises(compiler.CompileError):
+            compiler.load_registry_from_data(registry)
+
 
 if __name__ == "__main__":
     unittest.main()
