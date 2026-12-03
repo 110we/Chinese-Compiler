@@ -1,4 +1,4 @@
-"""CC-CEDICT 导入、查询与最长匹配分词；保留读音/义项候选和来源。"""
+"""CC-CEDICT 导入、查询与最长匹配分词；保留读音、义项和来源。"""
 from __future__ import annotations
 
 import hashlib
@@ -113,6 +113,16 @@ def load_lexicon(path: Path) -> tuple[dict, dict]:
     return index, trie
 
 
+def _ambiguity(candidates: list[dict]) -> dict:
+    readings = sorted({item["pinyin"] for item in candidates})
+    entry_ids = {item["entry_id"] for item in candidates}
+    return {
+        "readings": readings,
+        "meaning_ambiguous": len(entry_ids) > 1,
+        "reading_ambiguous": len(readings) > 1,
+    }
+
+
 def lookup_word(word: str, lexicon_path: Path) -> dict:
     if not word:
         raise LexiconError("查询词不能为空")
@@ -120,26 +130,37 @@ def lookup_word(word: str, lexicon_path: Path) -> dict:
     candidates = index.get(word, [])
     if not candidates:
         return {"word": word, "status": "not_found", "candidates": []}
-    readings = sorted({item["pinyin"] for item in candidates})
+    ambiguity = _ambiguity(candidates)
     return {
         "word": word,
-        "status": "ambiguous" if len(readings) > 1 else "found",
-        "requires_explicit_choice": len(readings) > 1,
-        "readings": readings,
+        "status": "ambiguous" if ambiguity["reading_ambiguous"] else "found",
+        "requires_explicit_choice": ambiguity["reading_ambiguous"],
+        "requires_meaning_choice": ambiguity["meaning_ambiguous"],
+        "readings": ambiguity["readings"],
         "candidates": candidates,
     }
 
 
 def select_word_entry(word: str, choice: str, lexicon_path: Path) -> dict:
+    """按 entry_id 选单条记录；按拼音选该读音下的全部义项记录。"""
     result = lookup_word(word, lexicon_path)
-    matches = [
-        item for item in result["candidates"]
-        if choice == item["entry_id"] or choice == item["pinyin"]
-    ]
-    if len(matches) != 1:
-        choices = "、".join(sorted({item["pinyin"] for item in result["candidates"]}))
-        raise LexiconError(f"词语“{word}”无法唯一匹配“{choice}”；可选读音：{choices or '无'}")
-    return matches[0]
+    candidates = result["candidates"]
+    by_id = [item for item in candidates if choice == item["entry_id"]]
+    if len(by_id) == 1:
+        return by_id[0]
+    by_reading = [item for item in candidates if choice == item["pinyin"]]
+    if by_reading:
+        if len(by_reading) == 1:
+            return by_reading[0]
+        return {
+            "word": word,
+            "selected_reading": choice,
+            "status": "reading_selected_meanings_retained",
+            "requires_meaning_choice": True,
+            "entries": by_reading,
+        }
+    choices = "、".join(sorted({item["pinyin"] for item in candidates}))
+    raise LexiconError(f"词语“{word}”无法匹配“{choice}”；可选读音：{choices or '无'}")
 
 
 def segment_text(text: str, lexicon_path: Path) -> list[dict]:
@@ -164,13 +185,14 @@ def segment_text(text: str, lexicon_path: Path) -> list[dict]:
             continue
         end, candidates = best
         word = text[cursor:end]
-        readings = sorted({item["pinyin"] for item in candidates})
+        ambiguity = _ambiguity(candidates)
         output.append({
             "text": word,
             "kind": "word",
-            "status": "ambiguous" if len(readings) > 1 else "matched",
-            "requires_explicit_choice": len(readings) > 1,
-            "readings": readings,
+            "status": "ambiguous" if ambiguity["reading_ambiguous"] else "matched",
+            "requires_explicit_choice": ambiguity["reading_ambiguous"],
+            "requires_meaning_choice": ambiguity["meaning_ambiguous"],
+            "readings": ambiguity["readings"],
             "candidates": candidates,
         })
         cursor = end

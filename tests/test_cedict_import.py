@@ -21,12 +21,14 @@ class CedictImportTests(unittest.TestCase):
             "中國 中国 [Zhong1 guo2] /China/Middle Kingdom/\n"
             "行 行 [xing2] /to walk/to do/\n"
             "行 行 [hang2] /a row/a line/\n"
-            "你好 你好 [ni3 hao3] /hello/hi/\n",
+            "你好 你好 [ni3 hao3] /hello/hi/\n"
+            "重 重 [chong2] /to repeat/\n"
+            "重 重 [chong2] /again/\n",
             encoding="utf-8",
         )
         output = root / "lexicon.jsonl"
         report = import_cedict(source, output)
-        self.assertEqual(report["entries"], 4)
+        self.assertEqual(report["entries"], 6)
         return output
 
     def test_import_keeps_readings_definitions_and_provenance(self):
@@ -46,6 +48,17 @@ class CedictImportTests(unittest.TestCase):
             self.assertEqual(result["readings"], ["hang2", "xing2"])
             self.assertTrue(result["requires_explicit_choice"])
             self.assertEqual(select_word_entry("行", "xing2", path)["definitions"][0], "to walk")
+
+    def test_same_reading_keeps_multiple_dictionary_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self._dictionary(Path(directory))
+            result = lookup_word("重", path)
+            self.assertEqual(result["readings"], ["chong2"])
+            self.assertFalse(result["requires_explicit_choice"])
+            self.assertTrue(result["requires_meaning_choice"])
+            selected = select_word_entry("重", "chong2", path)
+            self.assertEqual(selected["status"], "reading_selected_meanings_retained")
+            self.assertEqual(len(selected["entries"]), 2)
 
     def test_longest_match_segmentation_never_drops_characters(self):
         with tempfile.TemporaryDirectory() as directory:
