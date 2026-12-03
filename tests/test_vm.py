@@ -12,8 +12,8 @@ from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_fil
 class VirtualMachineTests(unittest.TestCase):
     def test_variable_reassignment_executes_in_vm(self):
         output = io.StringIO()
-        variables = run_source("变量 数 = 1\\n数 = 数 + 1\\n显示(数)\\n", output)
-        self.assertEqual(output.getvalue(), "2\\n")
+        variables = run_source("变量 数 = 1\n数 = 数 + 1\n显示(数)\n", output)
+        self.assertEqual(output.getvalue(), "2\n")
         self.assertEqual(variables["数"], 2)
 
     def test_unary_operators_in_python_vm(self):
@@ -66,7 +66,7 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_while_loop(self):
         output = io.StringIO()
-        run_source('变量 n = 0\n循环 (n < 3) {\n显示(n)\n变量 n = n + 1\n}\n', output)
+        run_source('变量 n = 0\n循环 (n < 3) {\n显示(n)\nn = n + 1\n}\n', output)
         self.assertEqual(output.getvalue(), "0\n1\n2\n")
 
     def test_function_call_and_return(self):
