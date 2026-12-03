@@ -9,14 +9,14 @@ def _expression(node: Node, code: list[list[object]]) -> None:
         code.append(["PUSH_CONST", node.value])
     elif node.kind == "name":
         code.append(["LOAD_NAME", node.value])
-    elif node.kind == "add":
+    elif node.kind in {"add", "subtract", "multiply", "divide"}:
         children = node.children or []
-        if not children:
-            raise CompileError("空加法表达式")
+        if len(children) != 2:
+            raise CompileError(f"表达式节点结构错误：{node.kind}")
         _expression(children[0], code)
-        for child in children[1:]:
-            _expression(child, code)
-            code.append(["ADD"])
+        _expression(children[1], code)
+        opcode = {"add": "ADD", "subtract": "SUB", "multiply": "MUL", "divide": "DIV"}[node.kind]
+        code.append([opcode])
     else:
         raise CompileError(f"无法生成字节码表达式：{node.kind}")
 
