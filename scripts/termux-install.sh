@@ -18,7 +18,6 @@ else
 fi
 
 echo "[3/5] 安装中文编译器前端"
-python -m pip install --upgrade pip
 python -m pip install --user "${INSTALL_DIR}"
 
 echo "[4/5] 构建 Rust 原生虚拟机"
