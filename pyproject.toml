@@ -20,3 +20,4 @@ packages = ["compiler"]
 
 [tool.setuptools.data-files]
 "share/chinese-native-compiler/semantics" = ["data/semantics/registry.json"]
+"share/chinese-native-compiler/hanzi" = ["data/hanzi/hanzi.txt"]
