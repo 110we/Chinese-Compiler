@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compiler.semantic_profiles import build_semantic_profiles
+from compiler.semantic_profiles import build_semantic_profiles\nfrom compiler.unihan_import import load_unihan
 
 
 class SemanticProfileTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profiles[1]["pronunciation"]["status"], "registered_candidates")
             self.assertIsNone(profiles[2]["codegen"])
 
-    def test_does_not_invent_programming_semantics(self):
+    def test_imports_unihan_glosses_and_readings_with_provenance(self):\n        with tempfile.TemporaryDirectory() as directory:\n            root = Path(directory)\n            source = root / "Unihan_Readings.txt"\n            source.write_text("U+4E00\\tkDefinition\\tone; a; an\\nU+4E00\\tkMandarin\\tyī\\n", encoding="utf-8")\n            records = load_unihan(source)\n            self.assertEqual(records["U+4E00"]["kDefinition"][0]["value"], "one; a; an")\n            self.assertEqual(records["U+4E00"]["kMandarin"][0]["version"], "18.0.0")\n\n    def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
