@@ -41,6 +41,9 @@ def run_file(source_path: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(prog="zhong", description="中文原生编程语言跨平台工具")
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("环境", aliases=["env"], help="检查运行环境")
