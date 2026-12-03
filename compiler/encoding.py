@@ -16,13 +16,16 @@ class EncodingError(ValueError):
     """汉字身份编码无效或不属于当前字库。"""
 
 
-def encode_character(character: str) -> dict[str, str]:
+def encode_character(character: str, hanzi_path: Path | None = None) -> dict[str, str]:
     """将一个已登记汉字编码为可逆 HZID 身份记录。"""
     if not isinstance(character, str) or len(character) != 1:
         raise EncodingError("编码输入必须恰好是一个 Unicode 码点")
     codepoint = ord(character)
     if 0xD800 <= codepoint <= 0xDFFF:
         raise EncodingError("代理码点不是有效的 Unicode 标量值")
+    source_key = str(hanzi_path.resolve()) if hanzi_path else ""
+    if character not in _corpus_index(source_key):
+        raise EncodingError(f"字符“{character}”不在当前汉字库中")
     return {
         "standard": ENCODING_STANDARD,
         "version": ENCODING_VERSION,
@@ -35,7 +38,8 @@ def encode_character(character: str) -> dict[str, str]:
 @lru_cache(maxsize=8)
 def _corpus_index(path_text: str) -> frozenset[str]:
     try:
-        return frozenset(iter_hanzi(Path(path_text)))
+        source = Path(path_text) if path_text else None
+        return frozenset(iter_hanzi(source))
     except CharacterRegistryError as exc:
         raise EncodingError(str(exc)) from exc
 
@@ -51,8 +55,8 @@ def decode_symbol_id(symbol_id: str, hanzi_path: Path | None = None) -> str:
     if codepoint > 0x10FFFF or 0xD800 <= codepoint <= 0xDFFF:
         raise EncodingError(f"HZID 指向无效 Unicode 标量值：{symbol_id}")
     character = chr(codepoint)
-    source = hanzi_path or DEFAULT_HANZI
-    if character not in _corpus_index(str(source.resolve())):
+    source_key = str(hanzi_path.resolve()) if hanzi_path else ""
+    if character not in _corpus_index(source_key):
         raise EncodingError(f"{symbol_id} 对应字符不在当前汉字库中")
     return character
 
