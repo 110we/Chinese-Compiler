@@ -30,6 +30,8 @@ jobs:
           zhong 运行 examples/hello.zhong
           zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
           zhong 运行字节码 build/hello.zhbc.json
+          zhong 编码库 编码 中
+          zhong 编码库 解码 HZ_4E2D
       - name: 编译示例
         run: |
           python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
