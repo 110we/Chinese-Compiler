@@ -21,6 +21,18 @@ zhong 环境
 zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
 ```
 
+## 汉字身份编码库（HZID）
+
+HZID 1.0.0 为汉字库中的每个字符提供可逆、稳定的身份编码。编码只由 Unicode 码点决定，不做繁简转换或 Unicode 规范化；它不是语义 ID，也不是 CPU/VM 指令。
+
+```bash
+zhong 编码库 编码 中
+zhong 编码库 解码 HZ_4E2D
+zhong 编码库 校验
+```
+
+编码规范见 [data/encoding/hzid-spec.json](data/encoding/hzid-spec.json)。编码库和 ZHSS 语义库、ZHBC 执行指令彼此独立。
+
 ## 逐字字符编译
 
 为字库中的每个汉字生成一条 JSONL 编译清单记录：
