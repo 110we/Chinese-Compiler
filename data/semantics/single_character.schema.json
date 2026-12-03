@@ -82,6 +82,30 @@
               "active",
               "deprecated"
             ]
+          },
+          "codegen": {
+            "type": "object",
+            "required": [
+              "target",
+              "opcode",
+              "status"
+            ],
+            "properties": {
+              "target": {
+                "const": "ZHBC"
+              },
+              "opcode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "candidate",
+                  "active"
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false
