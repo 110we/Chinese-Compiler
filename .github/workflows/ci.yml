@@ -34,8 +34,8 @@ jobs:
         run: |
           python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
           python build/hello.py
-      - name: 逐字解析完整汉字库
+      - name: 逐字编译完整汉字库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |
-          python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o hanzi-analysis.jsonl
-          python -c "from pathlib import Path; p=Path('hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(n); assert n == 101997"
+          zhong 字符库 生成 -o build/hanzi-manifest.jsonl
+          python -c "import json; from pathlib import Path; p=Path('build/hanzi-manifest.jsonl'); rows=[json.loads(line) for line in p.open(encoding='utf-8')]; ids=[row['symbol_id'] for row in rows]; print(f'{len(rows)} characters; {len(set(ids))} unique symbol IDs'); assert len(rows)==101997 and len(set(ids))==101997; assert all(row['codepoint'].startswith('U+') for row in rows)"
