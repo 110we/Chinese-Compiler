@@ -35,7 +35,10 @@ class SemanticProfileTests(unittest.TestCase):
             root = Path(directory)
             source = root / "Unihan_Readings.txt"
             source.write_text(
-                "U+4E00\tkDefinition\tone; a; an\nU+4E00\tkMandarin\tyī\n",
+                "U+4E00\tkDefinition\tone; a; an\n"
+                "U+4E00\tkMandarin\tyī\n"
+                "U+4E00\tkTraditionalVariant\tU+58F9\n"
+                "U+4E00\tkRSUnicode\t1.1\n",
                 encoding="utf-8",
             )
             records = load_unihan(source)
@@ -51,7 +54,7 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["status"], "unassigned")
             self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
-            self.assertEqual(profile["unicode_knowledge"]["status"], "unreviewed")
+            self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
 
