@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
-from .unihan_import import load_unihan
+from .unihan_import import load_unihan, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
 from .zhss import load_zhss_registry
 
 PROFILE_VERSION = 1
@@ -70,6 +70,11 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "options": zhss_by_character.get(character, []),
                     "semantic_slot": f"ZHSS.CHAR.U+{ord(character):04X}",
                     "requires_explicit_choice": len(zhss_by_character.get(character, [])) > 1,
+                },
+                "unicode_knowledge": {
+                    "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES) else "unreviewed",
+                    "variant_relations": {prop: properties[prop] for prop in sorted(VARIANT_PROPERTIES) if prop in properties},
+                    "structure": {prop: properties[prop] for prop in sorted(STRUCTURE_PROPERTIES) if prop in properties},
                 },
                 "composition": {
                     "status": "unreviewed",
