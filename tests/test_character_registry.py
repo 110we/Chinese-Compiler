@@ -17,6 +17,8 @@ class CharacterRegistryTests(unittest.TestCase):
         record = inspect_character("龘")
         self.assertEqual(record["symbol_id"], "HZ_9F98")
         self.assertEqual(record["codepoint"], "U+9F98")
+        self.assertEqual(record["encoding"]["standard"], "HZID")
+        self.assertEqual(record["encoding"]["value"], "HZ_9F98")
         self.assertIsNone(record["codegen"])
         self.assertEqual(record["semantic_status"], "未定义")
 
