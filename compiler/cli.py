@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import argparse
 import platform
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from .chinese_compiler import CompileError, compile_source
+from .vm import VMError, bytecode_json, run_source
 
 
 def environment_report() -> int:
@@ -37,16 +36,8 @@ def compile_file(source_path: Path, output_path: Path) -> None:
 
 def run_file(source_path: Path) -> int:
     source = source_path.read_text(encoding="utf-8")
-    generated = compile_source(source)
-    with tempfile.TemporaryDirectory(prefix="zhong-") as directory:
-        target = Path(directory) / "program.py"
-        target.write_text(generated, encoding="utf-8", newline="\n")
-        completed = subprocess.run([sys.executable, str(target)], check=False, capture_output=True, text=True, encoding="utf-8")
-        if completed.stdout:
-            sys.stdout.write(completed.stdout)
-        if completed.stderr:
-            sys.stderr.write(completed.stderr)
-        return completed.returncode
+    run_source(source)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,8 +47,11 @@ def main(argv: list[str] | None = None) -> int:
     compile_parser = commands.add_parser("编译", aliases=["compile"], help="编译中文源文件")
     compile_parser.add_argument("source")
     compile_parser.add_argument("-o", "--output")
-    run_parser = commands.add_parser("运行", aliases=["run"], help="编译并运行中文源文件")
+    run_parser = commands.add_parser("运行", aliases=["run"], help="使用中文虚拟机运行源文件")
     run_parser.add_argument("source")
+    bytecode_parser = commands.add_parser("字节码", aliases=["bytecode"], help="生成中文虚拟机字节码")
+    bytecode_parser.add_argument("source")
+    bytecode_parser.add_argument("-o", "--output")
     args = parser.parse_args(argv)
 
     try:
@@ -71,9 +65,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in {"运行", "run"}:
             return run_file(Path(args.source))
+        if args.command in {"字节码", "bytecode"}:
+            source_path = Path(args.source)
+            result = bytecode_json(source_path.read_text(encoding="utf-8"))
+            if args.output:
+                Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+                Path(args.output).write_text(result + "\\n", encoding="utf-8")
+                print(f"字节码已生成：{args.output}")
+            else:
+                print(result)
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
