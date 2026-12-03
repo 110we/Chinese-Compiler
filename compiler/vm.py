@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import TextIO
 
 from .bytecode import compile_bytecode
@@ -74,4 +75,30 @@ def run_source(source: str, output: TextIO | None = None) -> dict[str, object]:
 
 
 def bytecode_json(source: str) -> str:
-    return json.dumps(compile_bytecode(source), ensure_ascii=False, indent=2)
+    artifact = {
+        "format": "ZHBC",
+        "version": 1,
+        "instructions": compile_bytecode(source),
+    }
+    return json.dumps(artifact, ensure_ascii=False, indent=2)
+
+
+def load_bytecode(path: Path) -> list[list[object]]:
+    try:
+        artifact = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise VMError(f"无法读取字节码文件：{exc}") from exc
+    if not isinstance(artifact, dict):
+        raise VMError("字节码文件格式错误：根节点必须是对象")
+    if artifact.get("format") != "ZHBC":
+        raise VMError("不支持的字节码格式标识")
+    if artifact.get("version") != 1:
+        raise VMError(f"不支持的字节码版本：{artifact.get('version')!r}")
+    instructions = artifact.get("instructions")
+    if not isinstance(instructions, list):
+        raise VMError("字节码文件缺少 instructions 数组")
+    return instructions
+
+
+def run_bytecode_file(path: Path, output: TextIO | None = None) -> dict[str, object]:
+    return VirtualMachine(output=output).execute(load_bytecode(path))
