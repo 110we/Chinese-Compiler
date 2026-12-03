@@ -41,6 +41,8 @@ jobs:
           grep -Fx '你好，世界' /tmp/container.txt
           cmp /tmp/native.txt /tmp/container.txt
       - name: 验证一元运算与变量重新赋值
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
         run: |
           zhong 字节码 examples/unary-and-assignment.zhong -o /tmp/unary.zhbc.json
           runtime/rust-vm/target/release/zhong-vm --native /tmp/unary.zhbc.json > /tmp/unary-native.txt
