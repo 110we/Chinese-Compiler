@@ -44,7 +44,7 @@ fn validate(instructions: &[Instruction]) -> Result<(), VmError> {
         let operands = &instruction[1..];
         let arity = match opcode {
             "PUSH_CONST" | "LOAD_NAME" | "STORE_NAME" => 1,
-            "ADD" | "PRINT" | "HALT" => 0,
+            "ADD" | "SUB" | "MUL" | "DIV" | "PRINT" | "HALT" => 0,
             _ => return Err(fail(format!("第 {} 条指令操作码无效：{}", index + 1, opcode))),
         };
         if operands.len() != arity { return Err(fail(format!("{} 指令参数数量错误", opcode))); }
@@ -55,7 +55,7 @@ fn validate(instructions: &[Instruction]) -> Result<(), VmError> {
                 if !valid_name(name) { return Err(fail(format!("{} 的变量名无效：{}", opcode, name))); }
                 if opcode == "LOAD_NAME" { depth += 1; } else { depth -= 1; }
             }
-            "ADD" | "PRINT" => depth -= 1,
+            "ADD" | "SUB" | "MUL" | "DIV" | "PRINT" => depth -= 1,
             "HALT" => {
                 halt_count += 1;
                 if index != instructions.len() - 1 { return Err(fail("HALT 必须是最后一条指令")); }
@@ -89,6 +89,33 @@ fn add(left: VmValue, right: VmValue) -> Result<VmValue, VmError> {
     }
 }
 
+fn numeric(left: VmValue, right: VmValue, opcode: &str) -> Result<VmValue, VmError> {
+    let (a, b) = match (left, right) {
+        (VmValue::Integer(a), VmValue::Integer(b)) if opcode != "DIV" => {
+            let result = match opcode {
+                "SUB" => a.checked_sub(b),
+                "MUL" => a.checked_mul(b),
+                _ => None,
+            }.ok_or_else(|| fail(format!("{} 整数运算溢出", opcode)))?;
+            return Ok(VmValue::Integer(result));
+        }
+        (VmValue::Integer(a), VmValue::Integer(b)) => (a as f64, b as f64),
+        (VmValue::Integer(a), VmValue::Number(b)) => (a as f64, b),
+        (VmValue::Number(a), VmValue::Integer(b)) => (a, b as f64),
+        (VmValue::Number(a), VmValue::Number(b)) => (a, b),
+        (a, b) => return Err(fail(format!("{} 只支持数字，收到 {} 与 {}", opcode, display(&a), display(&b)))),
+    };
+    if opcode == "DIV" && b == 0.0 { return Err(fail("除数不能为零")); }
+    let result = match opcode {
+        "SUB" => a - b,
+        "MUL" => a * b,
+        "DIV" => a / b,
+        _ => return Err(fail(format!("未知数值运算：{}", opcode))),
+    };
+    if !result.is_finite() { return Err(fail(format!("{} 运算结果溢出", opcode))); }
+    Ok(VmValue::Number(result))
+}
+
 fn display(value: &VmValue) -> String {
     match value {
         VmValue::String(s) => s.clone(),
@@ -117,6 +144,12 @@ fn execute(instructions: &[Instruction]) -> Result<HashMap<String, VmValue>, VmE
                 let right = stack.pop().ok_or_else(|| fail("ADD：运行栈下溢"))?;
                 let left = stack.pop().ok_or_else(|| fail("ADD：运行栈下溢"))?;
                 stack.push(add(left, right)?);
+            }
+            "SUB" | "MUL" | "DIV" => {
+                let opcode = instruction[0].as_str().unwrap();
+                let right = stack.pop().ok_or_else(|| fail(format!("{}：运行栈下溢", opcode)))?;
+                let left = stack.pop().ok_or_else(|| fail(format!("{}：运行栈下溢", opcode)))?;
+                stack.push(numeric(left, right, opcode)?);
             }
             "PRINT" => {
                 let value = stack.pop().ok_or_else(|| fail("PRINT：运行栈下溢"))?;
