@@ -13,7 +13,7 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
     pending_calls: list[tuple[int,str]] = []
 
     def expression(node: Node) -> None:
-        if node.kind in {"string","number","boolean"}:
+        if node.kind in {"string","number","boolean","null"}:
             code.append(["PUSH_CONST", node.value])
         elif node.kind == "name":
             code.append(["LOAD_NAME", node.value])

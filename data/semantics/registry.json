@@ -96,6 +96,13 @@
       "meaning": "布尔逻辑或，左侧为真时短路",
       "arity": "two_boolean_expressions",
       "status": "active"
+    },
+    "空": {
+      "token": "NULL",
+      "category": "literal",
+      "meaning": "空值",
+      "arity": "none",
+      "status": "active"
     }
   },
   "operators": {

@@ -8,6 +8,17 @@ from .bytecode import compile_bytecode
 class VMError(Exception):
     """字节码执行错误。"""
 
+
+def display_value(value: object) -> str:
+    """与 Rust VM 保持一致的中文字面值显示规则。"""
+    if value is None:
+        return "空"
+    if value is True:
+        return "真"
+    if value is False:
+        return "假"
+    return str(value)
+
 class VirtualMachine:
     def __init__(self, output: TextIO | None = None):
         self.output=output or sys.stdout
@@ -88,7 +99,7 @@ class VirtualMachine:
                 pc,self.locals=self.frames.pop()
                 self.stack.append(value)
                 continue
-            elif op=="PRINT": print(self._pop(op),file=self.output)
+            elif op=="PRINT": print(display_value(self._pop(op)),file=self.output)
             elif op=="HALT": return dict(self.globals)
             else: raise VMError(f"未知操作码：{op}")
             pc+=1

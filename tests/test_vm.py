@@ -39,6 +39,13 @@ class VirtualMachineTests(unittest.TestCase):
         self.assertIn(["NEG"], code)
         self.assertIn(["NOT"], code)
 
+    def test_null_literal_and_chinese_boolean_display(self):
+        output = io.StringIO()
+        run_source("显示(空)\\n显示(真)\\n显示(假)\\n显示(空 == 空)\\n", output)
+        self.assertEqual(output.getvalue(), "空\\n真\\n假\\n真\\n")
+        code = compile_bytecode("显示(空)")
+        self.assertIn(["PUSH_CONST", None], code)
+
     def test_compile_and_execute(self):
         source = '变量 名称 = "世界"\n显示("你好，" + 名称)\n'
         output = io.StringIO()

@@ -22,6 +22,19 @@ class CompilerTests(unittest.TestCase):
         self.assertIn("名称 = '世界'", result)
         self.assertIn("print(('你好，' + 名称))", result)
 
+    def test_null_literal_has_ast_type_and_compiles(self):
+        ast = compiler.Parser(compiler.tokenize("显示(空)")).parse()
+        self.assertEqual(ast[0].children[0].kind, "null")
+        compiler.check_types(ast)
+        self.assertEqual(ast[0].children[0].inferred_type, "null")
+        generated = compiler.compile_source("显示(空)")
+        self.assertIn("print(None)", generated)
+
+    def test_null_only_supports_equality_comparison(self):
+        compiler.compile_source("显示(空 == 空)")
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source("显示(空 < 空)")
+
     def test_undefined_variable(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(不存在)")

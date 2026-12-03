@@ -250,7 +250,7 @@ class Node:
 
 AST_NODE_TYPE_IDS = {
     "assign":"ZHAST.STMT.ASSIGN","reassign":"ZHAST.STMT.REASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
-    "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
+    "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","null":"ZHAST.EXPR.NULL","name":"ZHAST.EXPR.NAME",
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
     "divide":"ZHAST.EXPR.DIVIDE","modulo":"ZHAST.EXPR.MODULO","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
@@ -366,6 +366,7 @@ class Parser:
             except ValueError as exc: raise CompileError("数字格式错误") from exc
             return Node("number",v)
         if t.kind in {"TRUE","FALSE"}: self.pos+=1; return Node("boolean",t.kind=="TRUE")
+        if t.kind=="NULL": self.pos+=1; return Node("null",None)
         if t.kind=="IDENT":
             self.pos+=1
             if self.current().kind=="LPAREN":
@@ -394,6 +395,7 @@ def check_types(nodes):
         if n.kind=="string": typ="string"
         elif n.kind=="number": typ="number"
         elif n.kind=="boolean": typ="boolean"
+        elif n.kind=="null": typ="null"
         elif n.kind=="name":
             if n.value not in env: raise CompileError(f"变量尚未定义：{n.value}")
             typ=env[n.value]
@@ -466,6 +468,7 @@ def py_expr(node):
     if node.kind=="string": return repr(node.value)
     if node.kind=="number": return repr(node.value)
     if node.kind=="boolean": return "True" if node.value else "False"
+    if node.kind=="null": return "None"
     if node.kind=="name": return str(node.value)
     if node.kind=="call": return f"{node.value}({', '.join(py_expr(x) for x in node.children or [])})"
     ops={"add":"+","subtract":"-","multiply":"*","divide":"/","modulo":"%","compare_eq":"==","compare_ne":"!=","compare_lt":"<","compare_le":"<=","compare_gt":">","compare_ge":">="}
