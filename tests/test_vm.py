@@ -21,6 +21,19 @@ class VirtualMachineTests(unittest.TestCase):
         output = io.StringIO()
         run_source("变量 结果 = 20 + 22\n显示(结果)\n", output)
         self.assertEqual(output.getvalue(), "42\n")
+
+    def test_arithmetic_precedence_and_grouping(self):
+        output = io.StringIO()
+        run_source("显示(2 + 3 * 4)\n显示((2 + 3) * 4)\n显示(20 - 6 / 2)\n", output)
+        self.assertEqual(output.getvalue(), "14\n20\n17.0\n")
+
+    def test_division_by_zero_is_rejected(self):
+        with self.assertRaises(VMError):
+            run_source("显示(10 / 0)\n", io.StringIO())
+
+    def test_non_numeric_subtraction_is_rejected(self):
+        with self.assertRaises(VMError):
+            run_source('显示("甲" - "乙")\n', io.StringIO())
     def test_grouped_expression_executes_in_vm(self):
         output = io.StringIO()
         run_source('显示(("甲" + "乙"))\n', output)
