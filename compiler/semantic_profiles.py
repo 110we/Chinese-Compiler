@@ -5,21 +5,33 @@ import json
 from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
+from .unihan_import import load_unihan
 
 PROFILE_VERSION = 1
 
 
 def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
-                            registry_path: Path | None = None) -> int:
-    """生成全量 JSONL 档案；无可靠依据的语义保持待核验。"""
+                            registry_path: Path | None = None,
+                            unihan_path: Path | None = None) -> int:
+    """生成全量 JSONL 档案；有来源的 Unihan 属性与编程语义严格分离。"""
     registry = _read_registry(registry_path)
+    unihan = load_unihan(unihan_path) if unihan_path else {}
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
-    with output.open("w", encoding="utf-8", newline="\n") as target:
+    with output.open("w", encoding="utf-8", newline="\\n") as target:
         for character in iter_hanzi(hanzi_path):
             record = character_record(character, registry)
+            properties = unihan.get(record["codepoint"], {})
             meanings = record["meaning_options"]
             active = [item for item in meanings if item.get("status") == "active"]
+            imported_meanings = properties.get("kDefinition", [])
+            imported_readings = [
+                item for prop, values in properties.items()
+                if prop in {"kMandarin", "kHanyuPinyin", "kCantonese", "kJapaneseOn",
+                            "kJapaneseKun", "kKorean", "kTang"}
+                for item in values
+            ]
+            reading_options = list(record["reading_options"]) + imported_readings
             profile = {
                 "profile_version": PROFILE_VERSION,
                 "character": character,
@@ -29,14 +41,16 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 "identity_status": "registered",
                 "semantic_status": record["semantic_status"],
                 "pronunciation": {
-                    "status": "registered_candidates" if record["reading_options"] else "unreviewed",
-                    "options": record["reading_options"],
-                    "source": "project_registry" if record["reading_options"] else None,
+                    "status": "registered_candidates" if reading_options else "unreviewed",
+                    "options": reading_options,
+                    "source": ["project_registry", "Unicode Unihan 18.0.0"] if imported_readings else
+                              ("project_registry" if record["reading_options"] else None),
                 },
                 "lexical_meanings": {
-                    "status": "registered" if meanings else "unreviewed",
+                    "status": "registered" if meanings or imported_meanings else "unreviewed",
                     "options": meanings,
-                    "evidence": [],
+                    "external_glosses": imported_meanings,
+                    "evidence": imported_meanings,
                 },
                 "programming_semantics": {
                     "status": "active" if active else "unassigned",
@@ -55,6 +69,6 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "requires_semantic_approval": True,
                 },
             }
-            target.write(json.dumps(profile, ensure_ascii=False) + "\n")
+            target.write(json.dumps(profile, ensure_ascii=False) + "\\n")
             count += 1
     return count
