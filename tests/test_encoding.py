@@ -41,6 +41,13 @@ class EncodingTests(unittest.TestCase):
             self.assertEqual(result["unique_symbol_ids"], 3)
             self.assertTrue(result["round_trip"])
 
+    def test_encode_rejects_character_outside_custom_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            corpus = Path(directory) / "hanzi.txt"
+            corpus.write_text("中\\n", encoding="utf-8")
+            with self.assertRaises(EncodingError):
+                encode_character("文", corpus)
+
     def test_encode_requires_one_unicode_scalar(self):
         for value in ("", "中文", "😀😀"):
             with self.subTest(value=value), self.assertRaises(EncodingError):
