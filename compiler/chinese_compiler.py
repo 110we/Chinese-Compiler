@@ -252,7 +252,7 @@ AST_NODE_TYPE_IDS = {
     "assign":"ZHAST.STMT.ASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
     "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
-    "divide":"ZHAST.EXPR.DIVIDE","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
+    "divide":"ZHAST.EXPR.DIVIDE","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
     "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
     "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
@@ -332,6 +332,12 @@ class Parser:
         return node
     def factor(self):
         t=self.current()
+        if t.kind == "MINUS":
+            self.pos += 1
+            return Node("negate", children=[self.factor()])
+        if t.kind == "NOT":
+            self.pos += 1
+            return Node("logical_not", children=[self.factor()])
         if t.kind=="STRING": self.pos+=1; return Node("string",t.value)
         if t.kind=="NUMBER":
             self.pos+=1
@@ -376,6 +382,14 @@ def check_types(nodes):
             if len(args)!=len(spec["params"]): raise CompileError(f"函数 {n.value} 参数数量错误")
             for arg in args: infer(arg,env)
             typ=spec["return"]
+        elif n.kind in {"negate","logical_not"}:
+            operand = infer(n.children[0], env)
+            if n.kind == "negate":
+                if operand not in {"number", "any"}: raise CompileError("负号只支持数字")
+                typ = "number"
+            else:
+                if operand not in {"boolean", "any"}: raise CompileError("非运算只支持布尔值")
+                typ = "boolean"
         elif n.kind in {"add","subtract","multiply","divide"}:
             l,r=[infer(x,env) for x in n.children or []]
             if n.kind=="add":
@@ -411,6 +425,8 @@ def check_types(nodes):
     return {}
 
 def py_expr(node):
+    if node.kind == "negate": return f"(-{py_expr(node.children[0])})"
+    if node.kind == "logical_not": return f"(not {py_expr(node.children[0])})"
     if node.kind=="string": return repr(node.value)
     if node.kind=="number": return repr(node.value)
     if node.kind=="boolean": return "True" if node.value else "False"
