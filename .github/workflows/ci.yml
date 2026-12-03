@@ -40,7 +40,26 @@ jobs:
           zhong 字符库 生成 -o build/hanzi-manifest.jsonl
           python -c "import json; from pathlib import Path; p=Path('build/hanzi-manifest.jsonl'); rows=[json.loads(line) for line in p.open(encoding='utf-8')]; ids=[row['symbol_id'] for row in rows]; print(f'{len(rows)} characters; {len(set(ids))} unique symbol IDs'); assert len(rows)==101997 and len(set(ids))==101997; assert all(row['codepoint'].startswith('U+') for row in rows)"
           zhong 语义库 建档 -o build/semantic-profiles.jsonl
-          python -c "import json; from pathlib import Path; p=Path('build/semantic-profiles.jsonl'); n=0; slots=set(); states={}; exec('for line in p.open(encoding=\\'utf-8\\'):\\n row=json.loads(line); n+=1; slots.add(row[\\'zhss\\'][\\'semantic_slot\\']); s=row[\\'zhss\\'][\\'status\\']; states[s]=states.get(s,0)+1; assert row[\\'zhss\\'][\\'standard\\']==\\'ZHSS\\''); print(f'{n} semantic profiles; {len(slots)} unique ZHSS slots; states={states}'); assert n==101997 and len(slots)==101997"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("build/semantic-profiles.jsonl")
+          count = 0
+          slots = set()
+          states = {}
+          with path.open(encoding="utf-8") as stream:
+              for line in stream:
+                  row = json.loads(line)
+                  count += 1
+                  slot = row["zhss"]["semantic_slot"]
+                  slots.add(slot)
+                  state = row["zhss"]["status"]
+                  states[state] = states.get(state, 0) + 1
+                  assert row["zhss"]["standard"] == "ZHSS"
+          print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
+          assert count == 101997 and len(slots) == 101997
+          PY
       - name: 保存全量语义档案
         uses: actions/upload-artifact@v4
         with:
