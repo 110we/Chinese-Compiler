@@ -167,6 +167,20 @@ fn main(){
 mod tests{
  use super::*;
  fn row(v:Vec<Value>)->Instruction{v} fn s(x:&str)->Value{Value::String(x.into())}
+ #[test]fn unary_opcodes_execute(){
+   let p=vec![
+     row(vec![s("PUSH_CONST"),Value::from(3)]),
+     row(vec![s("NEG")]),
+     row(vec![s("STORE_NAME"),s("负数")]),
+     row(vec![s("PUSH_CONST"),Value::Bool(false)]),
+     row(vec![s("NOT")]),
+     row(vec![s("STORE_NAME"),s("取反")]),
+     row(vec![s("HALT")])
+   ];
+   let result=execute(&p).unwrap();
+   assert_eq!(result.get("负数"),Some(&VmValue::Integer(-3)));
+   assert_eq!(result.get("取反"),Some(&VmValue::Boolean(true)));
+ }
  #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
  #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));}
  #[test]fn function_call_returns_value(){
