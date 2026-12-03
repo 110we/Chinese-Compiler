@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from .pronunciation import PronunciationError, pronunciation_options, select_pro
 from .semantic_profiles import build_semantic_profiles
 from .zhss import ZHSSRegistryError, list_zhss, query_zhss
 from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library, build_encoding_manifest
+from .paths import resolve_data_file
 
 
 def environment_report() -> int:
@@ -25,11 +27,35 @@ def environment_report() -> int:
     print(f"字节序：{sys.byteorder}")
     print(f"解释器：{sys.executable}")
     print(f"工作目录：{Path.cwd()}")
-    print("依赖：仅使用 Python 标准库")
+    print(f"Rust 工具链：{shutil.which('rustc') or '未安装（可使用 Python VM）'}")
+    print(f"Cargo：{shutil.which('cargo') or '未安装（可使用 Python VM）'}")
+    print("Python 运行依赖：仅使用标准库")
+
+    required = (
+        "semantics/registry.json",
+        "semantics/zhss-core.json",
+        "hanzi/hanzi.txt",
+        "encoding/hzid-spec.json",
+        "encoding/character-record.schema.json",
+        "ast/zhast-spec.json",
+        "bytecode/zhbc-v1.schema.json",
+    )
+    missing = []
+    for relative in required:
+        path = resolve_data_file(relative)
+        if path.is_file():
+            print(f"数据文件 OK：{relative} -> {path}")
+        else:
+            print(f"数据文件缺失：{relative}（尝试位置：{path}）", file=sys.stderr)
+            missing.append(relative)
+
     if sys.version_info < (3, 10):
         print("错误：需要 Python 3.10 或更高版本", file=sys.stderr)
         return 1
-    print("环境检查通过")
+    if missing:
+        print("环境检查失败：缺少必要数据文件，请重新安装或设置 CHINESE_COMPILER_DATA_DIR", file=sys.stderr)
+        return 1
+    print("环境检查通过：Python 前端与全部核心数据库可用")
     return 0
 
 
