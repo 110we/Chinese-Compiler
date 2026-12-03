@@ -65,13 +65,12 @@ def decode_symbol_id(symbol_id: str, hanzi_path: Path | None = None) -> str:
 def validate_encoding_library(hanzi_path: Path | None = None,
                               expected_count: int | None = 101997) -> dict:
     """流式校验字库排序、唯一性、数量和 HZID 可逆性。"""
-    source = hanzi_path or DEFAULT_HANZI
     count = 0
     first = None
     last = None
     previous = -1
     seen_ids: set[str] = set()
-    for character in iter_hanzi(source):
+    for character in iter_hanzi(hanzi_path):
         codepoint = ord(character)
         symbol_id = f"HZ_{codepoint:04X}"
         if codepoint <= previous:
@@ -101,11 +100,10 @@ def validate_encoding_library(hanzi_path: Path | None = None,
 
 def build_encoding_manifest(output: Path, hanzi_path: Path | None = None) -> int:
     """流式导出字库中全部字符的 HZID 映射，一字一行。"""
-    source = hanzi_path or DEFAULT_HANZI
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     with output.open("w", encoding="utf-8", newline="\n") as target:
-        for character in iter_hanzi(source):
+        for character in iter_hanzi(hanzi_path):
             codepoint = ord(character)
             record = {
                 "standard": ENCODING_STANDARD,
