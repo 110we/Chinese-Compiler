@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY = ROOT / "data" / "semantics" / "zhss-core.json"
 INSTALLED_REGISTRY = Path(sys.prefix) / "share" / "chinese-native-compiler" / "semantics" / "zhss-core.json"
-ALLOWED_ZHBC_OPCODES = {"PUSH_CONST", "LOAD_NAME", "STORE_NAME", "ADD", "PRINT", "HALT"}
+ALLOWED_ZHBC_OPCODES = {"PUSH_CONST", "LOAD_NAME", "STORE_NAME", "ADD", "SUB", "MUL", "DIV", "PRINT", "HALT"}
 
 class ZHSSRegistryError(ValueError):
     """ZHSS registry is invalid or ambiguous."""
