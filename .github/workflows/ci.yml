@@ -1,0 +1,27 @@
+name: 中文编译器验证
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 单元测试
+        run: python -m unittest discover -s tests -v
+      - name: 编译示例
+        run: |
+          python compiler/chinese_compiler.py examples/hello.zhong -o /tmp/hello.py
+          output="$(python /tmp/hello.py)"
+          test "$output" = "你好，世界"
+      - name: 逐字解析完整汉字库
+        run: |
+          python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o /tmp/hanzi-analysis.jsonl
+          python -c "from pathlib import Path; p=Path('/tmp/hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(f'已解析字符记录：{n}'); assert n == 101997"
