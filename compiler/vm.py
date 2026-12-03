@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import TextIO
@@ -20,41 +21,30 @@ class VirtualMachine:
         self.globals: dict[str, object] = {}
 
     def execute(self, program: list[list[object]]) -> dict[str, object]:
+        _validate_instructions(program)
         pc = 0
         while pc < len(program):
             instruction = program[pc]
-            if not isinstance(instruction, list) or not instruction:
-                raise VMError(f"无效指令：{instruction!r}")
             opcode, *operands = instruction
             if opcode == "PUSH_CONST":
-                self._arity(opcode, operands, 1)
                 self.stack.append(operands[0])
             elif opcode == "LOAD_NAME":
-                self._arity(opcode, operands, 1)
-                name = str(operands[0])
+                name = operands[0]
                 if name not in self.globals:
                     raise VMError(f"变量尚未定义：{name}")
                 self.stack.append(self.globals[name])
             elif opcode == "STORE_NAME":
-                self._arity(opcode, operands, 1)
-                self.globals[str(operands[0])] = self._pop(opcode)
+                self.globals[operands[0]] = self._pop(opcode)
             elif opcode == "ADD":
-                self._arity(opcode, operands, 0)
                 right, left = self._pop(opcode), self._pop(opcode)
                 try:
                     self.stack.append(left + right)
                 except TypeError as exc:
                     raise VMError(f"不能执行加法：{left!r} + {right!r}") from exc
             elif opcode == "PRINT":
-                self._arity(opcode, operands, 0)
                 print(self._pop(opcode), file=self.output)
             elif opcode == "HALT":
-                self._arity(opcode, operands, 0)
-                if pc != len(program) - 1:
-                    raise VMError("HALT 后不允许存在指令")
                 return dict(self.globals)
-            else:
-                raise VMError(f"未知字节码指令：{opcode!r}")
             pc += 1
         raise VMError("字节码缺少 HALT 指令")
 
@@ -63,10 +53,58 @@ class VirtualMachine:
             raise VMError(f"{opcode}：运行栈下溢")
         return self.stack.pop()
 
-    @staticmethod
-    def _arity(opcode: str, operands: list[object], expected: int) -> None:
-        if len(operands) != expected:
-            raise VMError(f"{opcode} 指令参数数量错误：需要 {expected}，得到 {len(operands)}")
+
+def _validate_instructions(instructions: object) -> None:
+    if not isinstance(instructions, list) or not instructions:
+        raise VMError("字节码 instructions 必须是非空数组")
+
+    expected_arity = {
+        "PUSH_CONST": 1,
+        "LOAD_NAME": 1,
+        "STORE_NAME": 1,
+        "ADD": 0,
+        "PRINT": 0,
+        "HALT": 0,
+    }
+    depth = 0
+    halt_count = 0
+    for index, instruction in enumerate(instructions):
+        if not isinstance(instruction, list) or not instruction:
+            raise VMError(f"第 {index + 1} 条指令结构错误")
+        opcode, *operands = instruction
+        if not isinstance(opcode, str) or opcode not in expected_arity:
+            raise VMError(f"第 {index + 1} 条指令操作码无效：{opcode!r}")
+        if len(operands) != expected_arity[opcode]:
+            raise VMError(f"{opcode} 指令参数数量错误")
+        if opcode == "PUSH_CONST":
+            value = operands[0]
+            if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                raise VMError("PUSH_CONST 只允许字符串或数字常量")
+            if isinstance(value, float) and not math.isfinite(value):
+                raise VMError("PUSH_CONST 不允许非有限浮点数")
+            depth += 1
+        elif opcode in {"LOAD_NAME", "STORE_NAME"}:
+            name = operands[0]
+            if not isinstance(name, str) or not name.isidentifier():
+                raise VMError(f"{opcode} 的变量名必须是有效字符串")
+            if opcode == "LOAD_NAME":
+                depth += 1
+            else:
+                depth -= 1
+        elif opcode == "ADD":
+            depth -= 1
+        elif opcode == "PRINT":
+            depth -= 1
+        elif opcode == "HALT":
+            halt_count += 1
+            if index != len(instructions) - 1:
+                raise VMError("HALT 必须是最后一条指令")
+            if depth != 0:
+                raise VMError("HALT 时运行栈必须为空")
+        if depth < 0:
+            raise VMError(f"第 {index + 1} 条指令会导致运行栈下溢")
+    if halt_count != 1:
+        raise VMError("字节码必须且只能包含一条 HALT 指令")
 
 
 def run_source(source: str, output: TextIO | None = None) -> dict[str, object]:
@@ -92,11 +130,11 @@ def load_bytecode(path: Path) -> list[list[object]]:
         raise VMError("字节码文件格式错误：根节点必须是对象")
     if artifact.get("format") != "ZHBC":
         raise VMError("不支持的字节码格式标识")
-    if artifact.get("version") != 1:
-        raise VMError(f"不支持的字节码版本：{artifact.get('version')!r}")
+    version = artifact.get("version")
+    if type(version) is not int or version != 1:
+        raise VMError(f"不支持的字节码版本：{version!r}")
     instructions = artifact.get("instructions")
-    if not isinstance(instructions, list):
-        raise VMError("字节码文件缺少 instructions 数组")
+    _validate_instructions(instructions)
     return instructions
 
 
