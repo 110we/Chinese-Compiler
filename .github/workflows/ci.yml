@@ -81,6 +81,7 @@ jobs:
           assert count == 101997 and len(slots) == 101997
           PY
       - name: 保存全量 HZID 编码库
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: zhong-hzid-map
@@ -88,6 +89,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: 保存全量语义档案
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: zhong-semantic-profiles
