@@ -24,6 +24,10 @@ DEFAULT_REGISTRY = Path(__file__).resolve().parents[1] / "data" / "semantics" / 
 
 def load_registry(path: Path | None = None) -> dict:
     registry_path = path or DEFAULT_REGISTRY
+    if path is None and not registry_path.is_file():
+        installed_registry = Path(sys.prefix) / "share" / "chinese-native-compiler" / "semantics" / "registry.json"
+        if installed_registry.is_file():
+            registry_path = installed_registry
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
