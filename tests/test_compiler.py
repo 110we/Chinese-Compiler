@@ -72,6 +72,20 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
 
+    def test_unary_operators_compile(self):
+        generated = compiler.compile_source('显示(-3)\\n显示(非假)')
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("print((-3))", generated)
+        self.assertIn("print((not False))", generated)
+
+    def test_unary_minus_rejects_boolean(self):
+        with self.assertRaisesRegex(compiler.CompileError, "负号只支持数字"):
+            compiler.compile_source("显示(-真)")
+
+    def test_logical_not_rejects_number(self):
+        with self.assertRaisesRegex(compiler.CompileError, "非运算只支持布尔值"):
+            compiler.compile_source("显示(非1)")
+
     def test_unknown_string_escape_is_rejected(self):
         with self.assertRaisesRegex(compiler.CompileError, "不支持的字符串转义"):
             compiler.compile_source('显示("甲' + chr(92) + 'q")')
