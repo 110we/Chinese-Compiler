@@ -1,0 +1,78 @@
+"""跨平台命令行入口：环境检查、编译、运行。"""
+from __future__ import annotations
+
+import argparse
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from .chinese_compiler import CompileError, compile_source
+
+
+def environment_report() -> int:
+    print("中文编译器运行环境")
+    print(f"Python：{sys.version.split()[0]}")
+    print(f"实现：{platform.python_implementation()}")
+    print(f"系统：{platform.system()} {platform.release()}")
+    print(f"设备架构：{platform.machine() or '未知'}")
+    print(f"字节序：{sys.byteorder}")
+    print(f"解释器：{sys.executable}")
+    print(f"工作目录：{Path.cwd()}")
+    print("依赖：仅使用 Python 标准库")
+    if sys.version_info < (3, 10):
+        print("错误：需要 Python 3.10 或更高版本", file=sys.stderr)
+        return 1
+    print("环境检查通过")
+    return 0
+
+
+def compile_file(source_path: Path, output_path: Path) -> None:
+    source = source_path.read_text(encoding="utf-8")
+    generated = compile_source(source)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(generated, encoding="utf-8", newline="\n")
+
+
+def run_file(source_path: Path) -> int:
+    source = source_path.read_text(encoding="utf-8")
+    generated = compile_source(source)
+    with tempfile.TemporaryDirectory(prefix="zhong-") as directory:
+        target = Path(directory) / "program.py"
+        target.write_text(generated, encoding="utf-8", newline="\n")
+        completed = subprocess.run([sys.executable, str(target)], check=False)
+        return completed.returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="zhong", description="中文原生编程语言跨平台工具")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("环境", aliases=["env"], help="检查运行环境")
+    compile_parser = commands.add_parser("编译", aliases=["compile"], help="编译中文源文件")
+    compile_parser.add_argument("source")
+    compile_parser.add_argument("-o", "--output")
+    run_parser = commands.add_parser("运行", aliases=["run"], help="编译并运行中文源文件")
+    run_parser.add_argument("source")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command in {"环境", "env"}:
+            return environment_report()
+        if args.command in {"编译", "compile"}:
+            source = Path(args.source)
+            output = Path(args.output) if args.output else source.with_suffix(".py")
+            compile_file(source, output)
+            print(f"编译完成：{output}")
+            return 0
+        if args.command in {"运行", "run"}:
+            return run_file(Path(args.source))
+        parser.print_help()
+        return 0
+    except (OSError, UnicodeError, CompileError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
