@@ -35,12 +35,27 @@ class VirtualMachine:
                 self.stack.append(self.globals[name])
             elif opcode == "STORE_NAME":
                 self.globals[operands[0]] = self._pop(opcode)
-            elif opcode == "ADD":
+            elif opcode in {"ADD", "SUB", "MUL", "DIV"}:
                 right, left = self._pop(opcode), self._pop(opcode)
-                try:
-                    self.stack.append(left + right)
-                except TypeError as exc:
-                    raise VMError(f"不能执行加法：{left!r} + {right!r}") from exc
+                if opcode == "ADD":
+                    try:
+                        result = left + right
+                    except TypeError as exc:
+                        raise VMError(f"不能执行加法：{left!r} + {right!r}") from exc
+                else:
+                    if isinstance(left, bool) or isinstance(right, bool) or not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+                        raise VMError(f"{opcode} 只支持数字")
+                    if opcode == "SUB":
+                        result = left - right
+                    elif opcode == "MUL":
+                        result = left * right
+                    else:
+                        if right == 0:
+                            raise VMError("除数不能为零")
+                        result = left / right
+                if isinstance(result, float) and not math.isfinite(result):
+                    raise VMError(f"{opcode} 运算结果不是有限数")
+                self.stack.append(result)
             elif opcode == "PRINT":
                 print(self._pop(opcode), file=self.output)
             elif opcode == "HALT":
@@ -63,6 +78,9 @@ def _validate_instructions(instructions: object) -> None:
         "LOAD_NAME": 1,
         "STORE_NAME": 1,
         "ADD": 0,
+        "SUB": 0,
+        "MUL": 0,
+        "DIV": 0,
         "PRINT": 0,
         "HALT": 0,
     }
@@ -91,7 +109,7 @@ def _validate_instructions(instructions: object) -> None:
                 depth += 1
             else:
                 depth -= 1
-        elif opcode == "ADD":
+        elif opcode in {"ADD", "SUB", "MUL", "DIV"}:
             depth -= 1
         elif opcode == "PRINT":
             depth -= 1
