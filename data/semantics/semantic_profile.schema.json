@@ -14,6 +14,7 @@
     "lexical_meanings",
     "programming_semantics",
     "composition",
+    "unicode_knowledge",
     "context_rules",
     "codegen",
     "review",
@@ -182,6 +183,28 @@
       },
       "additionalProperties": false
     },
+    "unicode_knowledge": {
+      "type": "object",
+      "required": ["status", "variant_relations", "structure"],
+      "properties": {
+        "status": {"enum": ["unreviewed", "registered"]},
+        "variant_relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/unihanPropertyRecord"}
+          }
+        },
+        "structure": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/unihanPropertyRecord"}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "composition": {
       "type": "object",
       "required": [
@@ -282,6 +305,20 @@
         "requires_explicit_choice": {
           "type": "boolean"
         }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "unihanPropertyRecord": {
+      "type": "object",
+      "required": ["value", "source", "version", "source_url", "property"],
+      "properties": {
+        "value": {"type": "string"},
+        "source": {"const": "Unicode Unihan"},
+        "version": {"type": "string"},
+        "source_url": {"type": "string"},
+        "property": {"type": "string"}
       },
       "additionalProperties": false
     }
