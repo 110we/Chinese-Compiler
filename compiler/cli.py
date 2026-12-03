@@ -13,7 +13,7 @@ from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
 from .semantic_profiles import build_semantic_profiles
 from .zhss import ZHSSRegistryError, list_zhss, query_zhss
-from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library
+from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library, build_encoding_manifest
 
 
 def environment_report() -> int:
@@ -71,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
     inspect_parser.add_argument("character")
     encoding_parser = commands.add_parser("编码库", aliases=["encoding"], help="查询、解码和校验 HZID 汉字身份编码")
     encoding_commands = encoding_parser.add_subparsers(dest="encoding_command")
+    encoding_manifest = encoding_commands.add_parser("生成", help="为汉字库全部字符生成 HZID JSONL 映射")
+    encoding_manifest.add_argument("-o", "--output", default="build/hzid-map.jsonl")
+    encoding_manifest.add_argument("--字库", dest="hanzi_path")
     encode_parser = encoding_commands.add_parser("编码", help="将一个汉字编码为 HZID")
     encode_parser.add_argument("character")
     encode_parser.add_argument("--字库", dest="hanzi_path")
@@ -124,6 +127,12 @@ def main(argv: list[str] | None = None) -> int:
             profile_parser.print_help()
             return 0
         if args.command in {"编码库", "encoding"}:
+            if args.encoding_command == "生成":
+                count = build_encoding_manifest(
+                    Path(args.output), Path(args.hanzi_path) if args.hanzi_path else None
+                )
+                print(f"HZID 映射生成完成：{count} 个字符 -> {args.output}")
+                return 0
             if args.encoding_command == "编码":
                 print(json.dumps(encode_character(args.character, Path(args.hanzi_path) if args.hanzi_path else None), ensure_ascii=False, indent=2))
                 return 0
