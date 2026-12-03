@@ -21,6 +21,10 @@ class VirtualMachineTests(unittest.TestCase):
         output = io.StringIO()
         run_source("变量 结果 = 20 + 22\n显示(结果)\n", output)
         self.assertEqual(output.getvalue(), "42\n")
+    def test_grouped_expression_executes_in_vm(self):
+        output = io.StringIO()
+        run_source('显示(("甲" + "乙"))\n', output)
+        self.assertEqual(output.getvalue(), "甲乙\n")
 
     def test_bytecode_has_halt(self):
         code = compile_bytecode('显示("ok")\n')
