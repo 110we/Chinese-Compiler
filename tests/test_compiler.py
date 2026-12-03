@@ -28,6 +28,21 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
 
+    def test_keywords_are_loaded_from_registry(self):
+        registry = compiler.load_registry()
+        self.assertEqual(registry["keywords"]["变量"]["token"], "VAR")
+        self.assertEqual(registry["keywords"]["显示"]["token"], "SHOW")
+
+    def test_undefined_single_character_is_not_a_keyword(self):
+        tokens = compiler.tokenize("变")
+        self.assertEqual(tokens[0].kind, "IDENT")
+        registry = compiler.load_registry()
+        self.assertEqual(registry["character_policy"]["default_status"], "未定义")
+
+    def test_unknown_keyword_does_not_gain_semantics_automatically(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source("显(1)")
+
 
 if __name__ == "__main__":
     unittest.main()
