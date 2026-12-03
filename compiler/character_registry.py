@@ -107,5 +107,5 @@ def build_manifest(
     return count
 
 
-def inspect_character(character: str, registry_path: Path = DEFAULT_REGISTRY) -> dict:
+def inspect_character(character: str, registry_path: Path | None = None) -> dict:
     return character_record(character, _read_registry(registry_path))
