@@ -72,6 +72,22 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
 
+    def test_unknown_string_escape_is_rejected(self):
+        with self.assertRaisesRegex(compiler.CompileError, "不支持的字符串转义"):
+            compiler.compile_source('显示("\u7532\\\\q")')
+
+    def test_decimal_requires_digits_after_decimal_point(self):
+        with self.assertRaisesRegex(compiler.CompileError, "小数点后必须至少有一位数字"):
+            compiler.tokenize("显示(1.)")
+
+    def test_multiple_decimal_points_are_rejected(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source("显示(1..2)")
+
+    def test_valid_decimal_literal_is_preserved(self):
+        generated = compiler.compile_source("显示(12.50)")
+        self.assertIn("print(12.5)", generated)
+
     def test_data_resolver_finds_current_source_checkout(self):
         from compiler.paths import resolve_data_file
         with tempfile.TemporaryDirectory() as directory:
