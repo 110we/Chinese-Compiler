@@ -252,7 +252,7 @@ AST_NODE_TYPE_IDS = {
     "assign":"ZHAST.STMT.ASSIGN","reassign":"ZHAST.STMT.REASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
     "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
-    "divide":"ZHAST.EXPR.DIVIDE","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
+    "divide":"ZHAST.EXPR.DIVIDE","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
     "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
     "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
@@ -318,6 +318,23 @@ class Parser:
         if k=="RETURN": self.take("RETURN"); return Node("return",children=[self.expression()])
         t=self.current(); raise CompileError(f"{t.line}:{t.column}: 不认识的语句 {t.value!r}")
     def expression(self):
+        return self.logical_or()
+
+    def logical_or(self):
+        node = self.logical_and()
+        while self.current().kind == "OR":
+            self.pos += 1
+            node = Node("logical_or", children=[node, self.logical_and()])
+        return node
+
+    def logical_and(self):
+        node = self.comparison()
+        while self.current().kind == "AND":
+            self.pos += 1
+            node = Node("logical_and", children=[node, self.comparison()])
+        return node
+
+    def comparison(self):
         node=self.arithmetic()
         ops={"EQEQ":"compare_eq","NE":"compare_ne","LT":"compare_lt","LE":"compare_le","GT":"compare_gt","GE":"compare_ge"}
         if self.current().kind in ops:
@@ -386,6 +403,11 @@ def check_types(nodes):
             if len(args)!=len(spec["params"]): raise CompileError(f"函数 {n.value} 参数数量错误")
             for arg in args: infer(arg,env)
             typ=spec["return"]
+        elif n.kind in {"logical_and", "logical_or"}:
+            left, right = [infer(child, env) for child in n.children or []]
+            if left not in {"boolean", "any"} or right not in {"boolean", "any"}:
+                raise CompileError("逻辑与/或两侧必须为布尔值")
+            typ = "boolean"
         elif n.kind in {"negate","logical_not"}:
             operand = infer(n.children[0], env)
             if n.kind == "negate":
@@ -439,6 +461,8 @@ def check_types(nodes):
 def py_expr(node):
     if node.kind == "negate": return f"(-{py_expr(node.children[0])})"
     if node.kind == "logical_not": return f"(not {py_expr(node.children[0])})"
+    if node.kind == "logical_and": return f"({py_expr(node.children[0])} and {py_expr(node.children[1])})"
+    if node.kind == "logical_or": return f"({py_expr(node.children[0])} or {py_expr(node.children[1])})"
     if node.kind=="string": return repr(node.value)
     if node.kind=="number": return repr(node.value)
     if node.kind=="boolean": return "True" if node.value else "False"
