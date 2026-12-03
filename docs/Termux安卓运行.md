@@ -51,7 +51,7 @@
 
 ## 当前边界
 
-- Rust VM 当前实现 ZHBC v1 指令：PUSH_CONST、LOAD_NAME、STORE_NAME、ADD、PRINT、HALT。
+- Rust VM 当前实现 ZHBC v1 指令：PUSH_CONST、LOAD_NAME、STORE_NAME、ADD、SUB、MUL、DIV、PRINT、HALT。
 - 尚未移植中文词法/语法分析器，也没有条件、循环、函数、输入输出流或系统调用。
 - Android 设备实测必须在 Termux 中完成；GitHub Linux CI 通过不等于 Android 设备实测通过。
 - Rust 的 Unicode 变量名校验覆盖汉字、字母、数字和下划线的常见标识符场景；后续与 Python 完整 Unicode 标识符规则对齐。

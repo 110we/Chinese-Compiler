@@ -225,6 +225,83 @@ class Node:
     kind: str
     value: object = None
     children: list["Node"] | None = None
+    node_id: str | None = None
+    node_type_id: str | None = None
+    inferred_type: str | None = None
+
+
+AST_NODE_TYPE_IDS = {
+    "assign": "ZHAST.STMT.ASSIGN",
+    "show": "ZHAST.STMT.SHOW",
+    "string": "ZHAST.EXPR.STRING",
+    "number": "ZHAST.EXPR.NUMBER",
+    "name": "ZHAST.EXPR.NAME",
+    "add": "ZHAST.EXPR.ADD",
+    "subtract": "ZHAST.EXPR.SUBTRACT",
+    "multiply": "ZHAST.EXPR.MULTIPLY",
+    "divide": "ZHAST.EXPR.DIVIDE",
+}
+
+
+def assign_node_ids(nodes: list[Node]) -> list[Node]:
+    """Assign deterministic path IDs and stable node-kind IDs to a parsed AST."""
+    def visit(node: Node, path: str) -> None:
+        try:
+            node.node_type_id = AST_NODE_TYPE_IDS[node.kind]
+        except KeyError as exc:
+            raise CompileError(f"AST 节点类型未登记：{node.kind}") from exc
+        node.node_id = path
+        for index, child in enumerate(node.children or [], 1):
+            visit(child, f"{path}_{index:04d}")
+
+    for index, node in enumerate(nodes, 1):
+        visit(node, f"ZHAST_{index:04d}")
+    return nodes
+
+
+def check_types(nodes: list[Node]) -> dict[str, str]:
+    """Perform declaration-order type inference for the current scalar language."""
+    symbols: dict[str, str] = {}
+
+    def infer(node: Node) -> str:
+        if node.kind == "string":
+            result = "string"
+        elif node.kind == "number":
+            result = "number"
+        elif node.kind == "name":
+            name = str(node.value)
+            if name not in symbols:
+                raise CompileError(f"变量尚未定义：{name}")
+            result = symbols[name]
+        elif node.kind in {"add", "subtract", "multiply", "divide"}:
+            children = node.children or []
+            if len(children) != 2:
+                raise CompileError(f"表达式节点结构错误：{node.kind}")
+            left, right = infer(children[0]), infer(children[1])
+            if node.kind == "add":
+                if left != right or left not in {"number", "string"}:
+                    raise CompileError(f"加法两侧类型不兼容：{left} + {right}")
+                result = left
+            else:
+                if left != "number" or right != "number":
+                    raise CompileError(f"{node.kind} 只支持数字，实际为 {left} 与 {right}")
+                result = "number"
+        else:
+            raise CompileError(f"无法推导 AST 节点类型：{node.kind}")
+        node.inferred_type = result
+        return result
+
+    for statement in nodes:
+        if statement.kind == "assign":
+            name = str(statement.value)
+            expression = (statement.children or [])[0]
+            statement.inferred_type = infer(expression)
+            symbols[name] = statement.inferred_type
+        elif statement.kind == "show":
+            statement.inferred_type = infer((statement.children or [])[0])
+        else:
+            raise CompileError(f"未知语句节点：{statement.kind}")
+    return symbols
 
 
 class Parser:
@@ -257,7 +334,7 @@ class Parser:
             elif self.current().kind != "EOF":
                 token = self.current()
                 raise CompileError(f"{token.line}:{token.column}: 每条语句必须独占一行")
-        return statements
+        return assign_node_ids(statements)
 
     def statement(self) -> Node:
         if self.current().kind == "VAR":
@@ -334,6 +411,7 @@ def py_expr(node: Node) -> str:
 def compile_source(source: str, registry: dict | None = None) -> str:
     registry = registry or load_registry()
     ast = Parser(tokenize(source, registry)).parse()
+    check_types(ast)
     output = [
         "# 由中文原生编译器生成；请检查后再运行。",
         "import sys",

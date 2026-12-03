@@ -6,10 +6,11 @@
 
 1. **汉字字符库**：`data/hanzi/hanzi.txt`，每行一个 Unicode 统一汉字。
 2. **字符解析**：编译器可逐字读取字符，提取码位、Unicode 名称和通用类别。
-3. **语言语法**：首版支持变量赋值、显示语句、字符串、数字、变量引用和加法。
+3. **语言语法**：支持变量赋值、显示语句、字符串、数字、变量引用及四则运算，具有静态类型检查。
 4. **统一字节码**：Python 前端生成平台无关的 ZHBC v1；Python VM 与 Rust VM 可执行同一格式。
 5. **双运行模式**：Rust VM 支持原生模式与 OCI 容器模式。
-6. **逐字字符编译清单**：为 Unicode 18.0 字库中的 101,997 个汉字生成唯一内部编号、码点、读音/语义状态和代码生成绑定记录；未定义语义不会被伪造为可执行指令。
+6. **AST 身份系统（ZHAST）**：每个语法树节点具有可重复生成的路径 ID 和稳定节点类型 ID；类型检查结果随 AST 节点记录。
+7. **逐字字符编译清单**：为 Unicode 18.0 字库中的 101,997 个汉字生成唯一内部编号、码点、读音/语义状态和代码生成绑定记录；未定义语义不会被伪造为可执行指令。
 
 ## 快速开始（Python 前端）
 
@@ -50,7 +51,8 @@ zhong 字符库 查询 龘
 
 ```bash
 zhong 语义库 建档 -o build/semantic-profiles.jsonl
-# 可选：先下载并解压 Unicode Unihan 18.0.0，再指定 ZIP 或解压目录\nzhong 语义库 建档 --unihan data/external/Unihan.zip -o build/semantic-profiles.jsonl
+# 可选：先下载 Unicode Unihan 18.0.0，再指定 ZIP 或解压目录
+zhong 语义库 建档 --unihan data/external/Unihan.zip -o build/semantic-profiles.jsonl
 ```
 
 该命令为字库中的每个汉字输出一条档案。可选导入 Unicode Unihan 18.0.0 的英文释义、多语种读音、繁简/异体关系（`kTraditionalVariant`、`kSimplifiedVariant`、`kZVariant`、`kCompatibilityVariant`）以及部首笔画属性（`kRSUnicode`、`kTotalStrokes`、`kIICore`），并保留来源、版本和属性名。这些资料只描述字符知识，不会自动成为项目编程语义或机器指令。
@@ -76,6 +78,12 @@ zhong-rs --container build/hello.zhbc.json
 ```
 
 容器模式使用禁网、只读根文件系统、非 root 用户、移除 capabilities、no-new-privileges，以及内存/CPU/PID 限制。具体安全能力依赖宿主内核和 OCI 引擎，容器不等同于虚拟机。详细说明见 [docs/双模式运行架构.md](docs/双模式运行架构.md)。
+
+## AST 身份与静态类型检查
+
+每次解析都会为 AST 节点生成确定性的路径 ID（例如 `ZHAST_0001_0001`），并为节点类别分配稳定类型 ID（例如 `ZHAST.EXPR.ADD`）。路径 ID 对相同语法树结构可重复；修改前置语句可能改变后续路径 ID，因此它不是跨源代码版本的永久实体 ID。
+
+当前静态类型为 `number` 与 `string`：加法要求两侧同为数字或同为字符串；减、乘、除只接受数字。类型检查在 Python 源码生成和 ZHBC 生成前执行。规范见 [data/ast/zhast-spec.json](data/ast/zhast-spec.json)。
 
 ## 开发测试
 

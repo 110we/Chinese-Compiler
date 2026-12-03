@@ -24,6 +24,8 @@ def _expression(node: Node, code: list[list[object]]) -> None:
 def compile_bytecode(source: str, registry: dict | None = None) -> list[list[object]]:
     registry = registry or load_registry()
     tree = Parser(tokenize(source, registry)).parse()
+    from .chinese_compiler import check_types
+    check_types(tree)
     code: list[list[object]] = []
     defined: set[str] = set()
     for node in tree:

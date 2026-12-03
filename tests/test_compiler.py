@@ -18,18 +18,39 @@ class CompilerTests(unittest.TestCase):
     def test_compile_variable_and_concat(self):
         result = compiler.compile_source('变量 名称 = "世界"\n显示("你好，" + 名称)')
         self.assertIn("名称 = '世界'", result)
-        self.assertIn("print('你好，' + 名称)", result)
+        self.assertIn("print(('你好，' + 名称))", result)
 
     def test_undefined_variable(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(不存在)")
     def test_grouped_expression(self):
         result = compiler.compile_source('显示(("甲" + "乙"))')
-        self.assertIn("print('甲' + '乙')", result)
+        self.assertIn("print(('甲' + '乙'))", result)
 
     def test_python_backend_respects_arithmetic_precedence(self):
         result = compiler.compile_source("显示(2 + 3 * 4)")
         self.assertIn("print((2 + (3 * 4)))", result)
+
+    def test_ast_nodes_receive_stable_ids_and_type_ids(self):
+        first = compiler.Parser(compiler.tokenize('变量 数 = 2 + 3\n显示(数)')).parse()
+        second = compiler.Parser(compiler.tokenize('变量 数 = 2 + 3\n显示(数)')).parse()
+        self.assertEqual([n.node_id for n in first], [n.node_id for n in second])
+        self.assertEqual(first[0].node_type_id, "ZHAST.STMT.ASSIGN")
+        self.assertEqual(first[0].children[0].node_type_id, "ZHAST.EXPR.ADD")
+        compiler.check_types(first)
+        self.assertEqual(first[0].inferred_type, "number")
+        self.assertEqual(first[0].children[0].inferred_type, "number")
+
+    def test_static_type_checker_rejects_string_subtraction(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source('显示("甲" - "乙")')
+
+    def test_static_type_checker_rejects_mixed_addition(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source('显示("甲" + 1)')
+
+    def test_static_type_checker_accepts_numeric_and_string_addition(self):
+        compiler.compile_source('显示(1 + 2)\n显示("甲" + "乙")')
 
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):

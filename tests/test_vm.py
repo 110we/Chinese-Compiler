@@ -31,8 +31,12 @@ class VirtualMachineTests(unittest.TestCase):
         with self.assertRaises(VMError):
             run_source("显示(10 / 0)\n", io.StringIO())
 
-    def test_non_numeric_subtraction_is_rejected(self):
-        with self.assertRaises(VMError):
+    def test_type_error_is_caught_before_bytecode_generation(self):
+        with self.assertRaises(CompileError):
+            compile_bytecode('显示("甲" * 3)')
+
+    def test_non_numeric_subtraction_is_rejected_by_static_type_checker(self):
+        with self.assertRaises(CompileError):
             run_source('显示("甲" - "乙")\n', io.StringIO())
     def test_grouped_expression_executes_in_vm(self):
         output = io.StringIO()
