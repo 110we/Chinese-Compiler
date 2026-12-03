@@ -135,7 +135,7 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
         node[""] = token_kind
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
-    punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "<": "LT", ">": "GT"}
+    punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "%": "PERCENT", "<": "LT", ">": "GT"}
     multi = {"==": "EQEQ", "!=": "NE", "<=": "LE", ">=": "GE"}
     while i < len(source):
         ch = source[i]
@@ -252,7 +252,7 @@ AST_NODE_TYPE_IDS = {
     "assign":"ZHAST.STMT.ASSIGN","reassign":"ZHAST.STMT.REASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
     "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
-    "divide":"ZHAST.EXPR.DIVIDE","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
+    "divide":"ZHAST.EXPR.DIVIDE","modulo":"ZHAST.EXPR.MODULO","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
     "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
     "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
@@ -348,8 +348,8 @@ class Parser:
         return node
     def term(self):
         node=self.factor()
-        while self.current().kind in {"STAR","SLASH"}:
-            op=self.current().kind; self.pos+=1; node=Node({"STAR":"multiply","SLASH":"divide"}[op],children=[node,self.factor()])
+        while self.current().kind in {"STAR","SLASH","PERCENT"}:
+            op=self.current().kind; self.pos+=1; node=Node({"STAR":"multiply","SLASH":"divide","PERCENT":"modulo"}[op],children=[node,self.factor()])
         return node
     def factor(self):
         t=self.current()
@@ -416,7 +416,7 @@ def check_types(nodes):
             else:
                 if operand not in {"boolean", "any"}: raise CompileError("非运算只支持布尔值")
                 typ = "boolean"
-        elif n.kind in {"add","subtract","multiply","divide"}:
+        elif n.kind in {"add","subtract","multiply","divide","modulo"}:
             l,r=[infer(x,env) for x in n.children or []]
             if n.kind=="add":
                 if l==r and l in {"number","string"}: typ=l
@@ -468,7 +468,7 @@ def py_expr(node):
     if node.kind=="boolean": return "True" if node.value else "False"
     if node.kind=="name": return str(node.value)
     if node.kind=="call": return f"{node.value}({', '.join(py_expr(x) for x in node.children or [])})"
-    ops={"add":"+","subtract":"-","multiply":"*","divide":"/","compare_eq":"==","compare_ne":"!=","compare_lt":"<","compare_le":"<=","compare_gt":">","compare_ge":">="}
+    ops={"add":"+","subtract":"-","multiply":"*","divide":"/","modulo":"%","compare_eq":"==","compare_ne":"!=","compare_lt":"<","compare_le":"<=","compare_gt":">","compare_ge":">="}
     if node.kind in ops: return f"({py_expr(node.children[0])} {ops[node.kind]} {py_expr(node.children[1])})"
     raise CompileError(f"无法生成表达式：{node.kind}")
 

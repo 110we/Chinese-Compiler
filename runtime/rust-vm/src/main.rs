@@ -39,7 +39,7 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let arity=match op{
             "PUSH_CONST"|"LOAD_NAME"|"STORE_NAME"|"JUMP"|"JUMP_IF_FALSE"=>1,
             "CALL"=>2,
-            "ADD"|"SUB"|"MUL"|"DIV"|"NEG"|"NOT"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
+            "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"NEG"|"NOT"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
             _=>return Err(fail(format!("未知操作码：{}",op)))
         };
         if args.len()!=arity{return Err(fail(format!("{} 指令参数数量错误",op)))}
@@ -68,7 +68,7 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
             "PUSH_CONST"|"LOAD_NAME"=>1,
             "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
             "NEG"|"NOT"=>0,
-            "ADD"|"SUB"|"MUL"|"DIV"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
+            "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
             "CALL"=>1-args[1].as_array().unwrap().len() as i64,
             _=>0
         };
@@ -98,6 +98,7 @@ fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
     if let (VmValue::Integer(x),VmValue::Integer(y))=(&a,&b){
         if op=="SUB"{return x.checked_sub(*y).map(VmValue::Integer).ok_or_else(||fail("整数减法溢出"))}
         if op=="MUL"{return x.checked_mul(*y).map(VmValue::Integer).ok_or_else(||fail("整数乘法溢出"))}
+        if op=="MOD"{return x.checked_rem(*y).map(VmValue::Integer).ok_or_else(||fail(if *y==0{"取模除数不能为零"}else{"整数取模溢出"}))}
     }
     let (x,y)=match(a,b){
         (VmValue::Integer(x),VmValue::Integer(y))=>(x as f64,y as f64),
@@ -106,8 +107,8 @@ fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
         (VmValue::Number(x),VmValue::Number(y))=>(x,y),
         (x,y)=>return Err(fail(format!("{} 只支持数字：{} 与 {}",op,display(&x),display(&y))))
     };
-    if op=="DIV"&&y==0.0{return Err(fail("除数不能为零"))}
-    let r=match op{"SUB"=>x-y,"MUL"=>x*y,"DIV"=>x/y,_=>return Err(fail("未知数值操作"))};
+    if (op=="DIV"||op=="MOD")&&y==0.0{return Err(fail(if op=="MOD"{"取模除数不能为零"}else{"除数不能为零"}))}
+    let r=match op{"SUB"=>x-y,"MUL"=>x*y,"DIV"=>x/y,"MOD"=>x%y,_=>return Err(fail("未知数值操作"))};
     if !r.is_finite(){return Err(fail("数值运算溢出"))}Ok(VmValue::Number(r))
 }
 fn compare(a:&VmValue,b:&VmValue,op:&str)->Result<bool,VmError>{
@@ -124,7 +125,7 @@ fn execute(code:&[Instruction])->Result<HashMap<String,VmValue>,VmError>{
             "LOAD_NAME"=>{let n=args[0].as_str().unwrap();let v=locals.get(n).or_else(||globals.get(n)).cloned().ok_or_else(||fail(format!("变量尚未定义：{}",n)))?;stack.push(v)}
             "STORE_NAME"=>{let v=stack.pop().ok_or_else(||fail("STORE_NAME 栈下溢"))?;let n=args[0].as_str().unwrap().to_owned();if frames.is_empty(){globals.insert(n,v);}else{locals.insert(n,v);}}
             "NEG"|"NOT"=>{let v=stack.pop().ok_or_else(||fail("一元运算栈下溢"))?;let result=match(op,v){("NEG",VmValue::Integer(x))=>VmValue::Integer(x.checked_neg().ok_or_else(||fail("整数取负溢出"))?),("NEG",VmValue::Number(x))=>{let n=-x;if !n.is_finite(){return Err(fail("负号运算溢出"))}VmValue::Number(n)},("NOT",VmValue::Boolean(x))=>VmValue::Boolean(!x),("NEG",_)=>return Err(fail("NEG 只支持数字")),("NOT",_)=>return Err(fail("NOT 只支持布尔值")),_=>return Err(fail("未知一元运算"))};stack.push(result)}
-            "ADD"|"SUB"|"MUL"|"DIV"=>{let b=stack.pop().ok_or_else(||fail("算术栈下溢"))?;let a=stack.pop().ok_or_else(||fail("算术栈下溢"))?;stack.push(if op=="ADD"{add(a,b)?}else{numeric(a,b,op)?})}
+            "ADD"|"SUB"|"MUL"|"DIV"|"MOD"=>{let b=stack.pop().ok_or_else(||fail("算术栈下溢"))?;let a=stack.pop().ok_or_else(||fail("算术栈下溢"))?;stack.push(if op=="ADD"{add(a,b)?}else{numeric(a,b,op)?})}
             "EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>{let b=stack.pop().ok_or_else(||fail("比较栈下溢"))?;let a=stack.pop().ok_or_else(||fail("比较栈下溢"))?;stack.push(VmValue::Boolean(compare(&a,&b,op)?))}
             "JUMP"=>{pc=args[0].as_u64().unwrap() as usize;continue}
             "JUMP_IF_FALSE"=>{let c=stack.pop().ok_or_else(||fail("条件栈下溢"))?;match c{VmValue::Boolean(false)=>{pc=args[0].as_u64().unwrap() as usize;continue},VmValue::Boolean(true)=>{},_=>return Err(fail("条件跳转需要布尔值"))}}
@@ -182,7 +183,7 @@ mod tests{
    assert_eq!(result.get("取反"),Some(&VmValue::Boolean(true)));
  }
  #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
- #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));}
+ #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));assert_eq!(numeric(VmValue::Integer(17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(2));assert!(numeric(VmValue::Integer(1),VmValue::Integer(0),"MOD").is_err());}
  #[test]fn function_call_returns_value(){
    let p=vec![row(vec![s("JUMP"),Value::from(5)]),row(vec![s("PUSH_CONST"),Value::from(7)]),row(vec![s("RETURN")]),row(vec![s("HALT")]),row(vec![s("HALT")]),row(vec![s("CALL"),Value::from(1),Value::Array(vec![])]),row(vec![s("STORE_NAME"),s("结果")]),row(vec![s("HALT")])];
    let result=execute(&p).unwrap();assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));

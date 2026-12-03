@@ -104,6 +104,11 @@
       "meaning": "数值相加或字符串拼接",
       "status": "active"
     },
+    "%": {
+      "category": "arithmetic",
+      "meaning": "数值取模，返回除法余数",
+      "status": "active"
+    },
     "=": {
       "category": "assignment",
       "meaning": "变量赋值",

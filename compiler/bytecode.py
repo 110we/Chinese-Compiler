@@ -46,9 +46,9 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
             params=[p.value for p in functions[node.value].extra.get("parameters",[])]
             pending_calls.append((len(code),str(node.value)))
             code.append(["CALL",-1,params])
-        elif node.kind in {"add","subtract","multiply","divide","compare_eq","compare_ne","compare_lt","compare_le","compare_gt","compare_ge"}:
+        elif node.kind in {"add","subtract","multiply","divide","modulo","compare_eq","compare_ne","compare_lt","compare_le","compare_gt","compare_ge"}:
             for child in node.children or []: expression(child)
-            opcode={"add":"ADD","subtract":"SUB","multiply":"MUL","divide":"DIV",
+            opcode={"add":"ADD","subtract":"SUB","multiply":"MUL","divide":"DIV","modulo":"MOD",
               "compare_eq":"EQ","compare_ne":"NE","compare_lt":"LT","compare_le":"LE",
               "compare_gt":"GT","compare_ge":"GE"}[node.kind]
             code.append([opcode])

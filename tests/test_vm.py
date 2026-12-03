@@ -56,6 +56,16 @@ class VirtualMachineTests(unittest.TestCase):
         run_source("显示(2 + 3 * 4)\n显示((2 + 3) * 4)\n显示(20 - 6 / 2)\n", output)
         self.assertEqual(output.getvalue(), "14\n20\n17.0\n")
 
+    def test_modulo_executes_and_preserves_integer_result(self):
+        output = io.StringIO()
+        run_source("显示(17 % 5)\\n显示(-17 % 5)\\n", output)
+        self.assertEqual(output.getvalue(), "2\\n3\\n")
+        self.assertIn(["MOD"], compile_bytecode("显示(17 % 5)"))
+
+    def test_modulo_by_zero_is_rejected(self):
+        with self.assertRaises(VMError):
+            run_source("显示(10 % 0)\\n", io.StringIO())
+
     def test_division_by_zero_is_rejected(self):
         with self.assertRaises(VMError):
             run_source("显示(10 / 0)\n", io.StringIO())

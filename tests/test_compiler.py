@@ -43,6 +43,14 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(first[0].inferred_type, "number")
         self.assertEqual(first[0].children[0].inferred_type, "number")
 
+    def test_modulo_expression_compiles_to_python(self):
+        generated = compiler.compile_source("显示(17 % 5)")
+        self.assertIn("print((17 % 5))", generated)
+
+    def test_static_type_checker_rejects_string_modulo(self):
+        with self.assertRaisesRegex(compiler.CompileError, "算术运算只支持数字"):
+            compiler.compile_source('显示("甲" % 2)')
+
     def test_static_type_checker_rejects_string_subtraction(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source('显示("甲" - "乙")')
