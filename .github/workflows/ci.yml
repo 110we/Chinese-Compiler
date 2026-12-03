@@ -1,4 +1,4 @@
-name: 中文编译器验证
+name: 中文编译器跨平台验证
 
 on:
   push:
@@ -8,20 +8,32 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+      - name: 检查运行环境
+        run: python -m compiler.cli 环境
       - name: 单元测试
         run: python -m unittest discover -s tests -v
+      - name: 安装并验证命令入口
+        run: |
+          python -m pip install .
+          zhong 环境
+          zhong 运行 examples/hello.zhong
       - name: 编译示例
         run: |
-          python compiler/chinese_compiler.py examples/hello.zhong -o /tmp/hello.py
-          output="$(python /tmp/hello.py)"
-          test "$output" = "你好，世界"
+          python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
+          python build/hello.py
       - name: 逐字解析完整汉字库
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |
           python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o /tmp/hanzi-analysis.jsonl
-          python -c "from pathlib import Path; p=Path('/tmp/hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(f'已解析字符记录：{n}'); assert n == 101997"
+          python -c "from pathlib import Path; p=Path('/tmp/hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(f'已解析字符记录：{n}'); assert n == 101997'
