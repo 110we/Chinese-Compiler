@@ -44,7 +44,7 @@ class EncodingTests(unittest.TestCase):
     def test_encode_rejects_character_outside_custom_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
             corpus = Path(directory) / "hanzi.txt"
-            corpus.write_text("中\\n", encoding="utf-8")
+            corpus.write_text("中\n", encoding="utf-8")
             with self.assertRaises(EncodingError):
                 encode_character("文", corpus)
 
