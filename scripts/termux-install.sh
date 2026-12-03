@@ -5,6 +5,7 @@ REPO_URL="https://github.com/110we/Chinesecompiler.git"
 BRANCH="feature/hanzi-semantic-compiler"
 INSTALL_DIR="${HOME}/Chinesecompiler"
 BIN_DIR="${HOME}/.local/bin"
+VENV_DIR="${INSTALL_DIR}/.venv"
 RUST_VM="${INSTALL_DIR}/runtime/rust-vm/target/release/zhong-vm"
 
 echo "[1/6] 安装 Termux 依赖"
@@ -20,13 +21,20 @@ else
   git clone --branch "${BRANCH}" --depth 1 "${REPO_URL}" "${INSTALL_DIR}"
 fi
 
-echo "[3/6] 安装中文编译器前端"
-python -m pip install --user "${INSTALL_DIR}"
+echo "[3/6] 创建隔离运行环境并安装前端"
+python -m venv "${VENV_DIR}"
+"${VENV_DIR}/bin/python" -m pip install --no-deps "${INSTALL_DIR}"
 
 echo "[4/6] 检查前端和语义数据"
-export PATH="${HOME}/.local/bin:${PATH}"
+mkdir -p "${BIN_DIR}"
+cat > "${BIN_DIR}/zhong" <<'WRAPPER'
+#!/data/data/com.termux/files/usr/bin/bash
+exec "${HOME}/Chinesecompiler/.venv/bin/zhong" "$@"
+WRAPPER
+chmod +x "${BIN_DIR}/zhong"
+export PATH="${BIN_DIR}:${PATH}"
 cd "${INSTALL_DIR}"
-python -m compiler.cli 环境
+"${VENV_DIR}/bin/python" -m compiler.cli 环境
 zhong 环境
 zhong 运行 examples/hello.zhong
 
