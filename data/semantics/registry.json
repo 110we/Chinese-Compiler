@@ -1,0 +1,45 @@
+{
+  "language": "中文原生编程语言",
+  "language_version": "0.2.0",
+  "registry_version": 1,
+  "character_policy": {
+    "default_status": "未定义",
+    "allow_single_character_semantics": true,
+    "allow_combined_word_semantics": true,
+    "require_explicit_definition": true,
+    "note": "Unicode 字符属性不自动等于程序语义。每个单字或组合词的语言含义必须显式登记。"
+  },
+  "keywords": {
+    "变量": {
+      "token": "VAR",
+      "category": "declaration",
+      "meaning": "定义变量",
+      "arity": "name_and_expression",
+      "status": "active"
+    },
+    "显示": {
+      "token": "SHOW",
+      "category": "output",
+      "meaning": "输出表达式的值",
+      "arity": "one_expression",
+      "status": "active"
+    }
+  },
+  "operators": {
+    "+": {
+      "category": "arithmetic_or_concatenation",
+      "meaning": "数值相加或字符串拼接",
+      "status": "active"
+    },
+    "=": {
+      "category": "assignment",
+      "meaning": "变量赋值",
+      "status": "active"
+    }
+  },
+  "single_characters": {},
+  "combined_words": {
+    "变量": ["变", "量"],
+    "显示": ["显", "示"]
+  }
+}
