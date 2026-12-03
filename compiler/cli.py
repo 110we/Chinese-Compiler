@@ -41,7 +41,11 @@ def run_file(source_path: Path) -> int:
     with tempfile.TemporaryDirectory(prefix="zhong-") as directory:
         target = Path(directory) / "program.py"
         target.write_text(generated, encoding="utf-8", newline="\n")
-        completed = subprocess.run([sys.executable, str(target)], check=False)
+        completed = subprocess.run([sys.executable, str(target)], check=False, capture_output=True, text=True, encoding="utf-8")
+        if completed.stdout:
+            sys.stdout.write(completed.stdout)
+        if completed.stderr:
+            sys.stderr.write(completed.stderr)
         return completed.returncode
 
 
