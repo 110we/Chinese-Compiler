@@ -94,8 +94,8 @@ def character_record(character: str, registry: dict) -> dict:
 
 def build_manifest(
     output: Path,
-    hanzi_path: Path = DEFAULT_HANZI,
-    registry_path: Path = DEFAULT_REGISTRY,
+    hanzi_path: Path | None = None,
+    registry_path: Path | None = None,
 ) -> int:
     registry = _read_registry(registry_path)
     output.parent.mkdir(parents=True, exist_ok=True)
