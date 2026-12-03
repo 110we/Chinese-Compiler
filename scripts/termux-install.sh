@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
 REPO_URL="https://github.com/110we/Chinesecompiler.git"
-BRANCH="feature/rust-vm-termux"
+BRANCH="feature/hanzi-semantic-compiler"
 INSTALL_DIR="${HOME}/Chinesecompiler"
 
 echo "[1/5] 安装依赖"
