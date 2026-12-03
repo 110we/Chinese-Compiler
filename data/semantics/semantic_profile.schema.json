@@ -15,7 +15,8 @@
     "composition",
     "context_rules",
     "codegen",
-    "review"
+    "review",
+    "zhss"
   ],
   "properties": {
     "profile_version": {
@@ -226,6 +227,47 @@
           "type": "boolean"
         },
         "requires_semantic_approval": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "zhss": {
+      "type": "object",
+      "required": [
+        "standard",
+        "version",
+        "status",
+        "options",
+        "semantic_slot",
+        "requires_explicit_choice"
+      ],
+      "properties": {
+        "standard": {
+          "const": "ZHSS"
+        },
+        "version": {
+          "const": "0.1.0"
+        },
+        "status": {
+          "enum": [
+            "unassigned",
+            "draft",
+            "ambiguous",
+            "active"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "semantic_slot": {
+          "type": "string",
+          "pattern": "^ZHSS\\.CHAR\\.U\\+[0-9A-F]{4,6}$"
+        },
+        "requires_explicit_choice": {
           "type": "boolean"
         }
       },
