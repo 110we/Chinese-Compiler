@@ -74,7 +74,7 @@ class CompilerTests(unittest.TestCase):
 
     def test_unknown_string_escape_is_rejected(self):
         with self.assertRaisesRegex(compiler.CompileError, "不支持的字符串转义"):
-            compiler.compile_source('显示("\u7532\\\\q")')
+            compiler.compile_source('显示("甲' + chr(92) + 'q")')
 
     def test_decimal_requires_digits_after_decimal_point(self):
         with self.assertRaisesRegex(compiler.CompileError, "小数点后必须至少有一位数字"):
