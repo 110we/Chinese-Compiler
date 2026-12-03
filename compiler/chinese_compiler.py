@@ -267,7 +267,12 @@ def py_expr(node: Node) -> str:
 def compile_source(source: str, registry: dict | None = None) -> str:
     registry = registry or load_registry()
     ast = Parser(tokenize(source, registry)).parse()
-    output = ["# 由中文原生编译器生成；请检查后再运行。"]
+    output = [
+        "# 由中文原生编译器生成；请检查后再运行。",
+        "import sys",
+        "if hasattr(sys.stdout, \"reconfigure\"):",
+        "    sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"backslashreplace\")",
+    ]
     defined: set[str] = set()
     for node in ast:
         if node.kind == "assign":
@@ -324,6 +329,9 @@ def analyze_hanzi(path: Path, output: Path) -> int:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description="中文原生编程语言：字符分析与编译器")
     parser.add_argument("source", nargs="?", help="中文源文件路径")
     parser.add_argument("-o", "--output", help="输出文件路径")
