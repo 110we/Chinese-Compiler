@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import platform
 import sys
 from pathlib import Path
 
 from .chinese_compiler import CompileError, compile_source
+from .character_registry import CharacterRegistryError, build_manifest, inspect_character
 from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 
 
@@ -57,11 +59,27 @@ def main(argv: list[str] | None = None) -> int:
     bytecode_parser.add_argument("-o", "--output")
     run_bytecode_parser = commands.add_parser("运行字节码", aliases=["run-bytecode"], help="运行已编译的 ZHBC 字节码文件")
     run_bytecode_parser.add_argument("source")
+    character_parser = commands.add_parser("字符库", aliases=["hanzi"], help="逐字生成汉字编译清单或查询单字")
+    character_commands = character_parser.add_subparsers(dest="character_command")
+    manifest_parser = character_commands.add_parser("生成", help="为字库全部汉字生成 JSONL 编译清单")
+    manifest_parser.add_argument("-o", "--output", default="build/hanzi-manifest.jsonl")
+    inspect_parser = character_commands.add_parser("查询", help="查看单个汉字的身份编号、读音与语义状态")
+    inspect_parser.add_argument("character")
     args = parser.parse_args(argv)
 
     try:
         if args.command in {"环境", "env"}:
             return environment_report()
+        if args.command in {"字符库", "hanzi"}:
+            if args.character_command == "生成":
+                count = build_manifest(Path(args.output))
+                print(f"逐字清单生成完成：{count} 个字符 -> {args.output}")
+                return 0
+            if args.character_command == "查询":
+                print(json.dumps(inspect_character(args.character), ensure_ascii=False, indent=2))
+                return 0
+            character_parser.print_help()
+            return 0
         if args.command in {"编译", "compile"}:
             source = Path(args.source)
             output = Path(args.output) if args.output else source.with_suffix(".py")
@@ -85,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
