@@ -167,8 +167,12 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
                     col += 1
                     if i >= len(source):
                         raise CompileError(f"{line}:{col}: 字符串转义不完整")
-                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
-                    chars.append(escapes.get(source[i], source[i]))
+                    escapes = {"n": "\\n", "t": "\\t", "r": "\\r", "\\\\": "\\\\", "'": "'", '"': '"'}
+                    if source[i] not in escapes:
+                        raise CompileError(
+                            f"{line}:{col}: 不支持的字符串转义 \\\\{source[i]}"
+                        )
+                    chars.append(escapes[source[i]])
                 else:
                     chars.append(source[i])
                 i += 1
@@ -181,9 +185,18 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             continue
         if ch.isdigit():
             start, start_col = i, col
-            while i < len(source) and (source[i].isdigit() or source[i] == "."):
+            while i < len(source) and source[i].isdigit():
                 i += 1
                 col += 1
+            if i < len(source) and source[i] == ".":
+                i += 1
+                col += 1
+                fraction_start = i
+                while i < len(source) and source[i].isdigit():
+                    i += 1
+                    col += 1
+                if fraction_start == i:
+                    raise CompileError(f"{line}:{start_col}: 小数点后必须至少有一位数字")
             tokens.append(Token("NUMBER", source[start:i], line, start_col))
             continue
         if is_han_or_identifier_start(ch):
