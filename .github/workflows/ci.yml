@@ -35,5 +35,5 @@ jobs:
       - name: 逐字解析完整汉字库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |
-          python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o /tmp/hanzi-analysis.jsonl
-          python -c "from pathlib import Path; p=Path('/tmp/hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(f'已解析字符记录：{n}'); assert n == 101997'
+          python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o hanzi-analysis.jsonl
+          python -c "from pathlib import Path; p=Path('hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(n); assert n == 101997"
