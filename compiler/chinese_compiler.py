@@ -61,7 +61,7 @@ def is_identifier_continue(ch: str) -> bool:
 
 def tokenize(source: str, registry: dict | None = None) -> list[Token]:
     registry = registry or load_registry()
-    keyword_tokens = {word: definition[\"token\"] for word, definition in registry[\"keywords\"].items() if definition.get(\"status\") == \"active\"}
+    keyword_tokens = {word: definition["token"] for word, definition in registry["keywords"].items() if definition.get("status") == "active"}
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
     punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
@@ -90,12 +90,12 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             while i < len(source) and source[i] != quote:
                 if source[i] == "\n":
                     raise CompileError(f"{line}:{col}: 字符串不能直接跨行")
-                if source[i] == "\\":
+                if source[i] == "\":
                     i += 1
                     col += 1
                     if i >= len(source):
                         raise CompileError(f"{line}:{col}: 字符串转义不完整")
-                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
+                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\": "\", "'": "'", '"': '"'}
                     chars.append(escapes.get(source[i], source[i]))
                 else:
                     chars.append(source[i])
