@@ -19,7 +19,7 @@ class RuntimeTests(unittest.TestCase):
     def test_run_chinese_source(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "hello.zhong"
-            source.write_text('显示("运行成功")\\n', encoding="utf-8")
+            source.write_text('显示("运行成功")\n', encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 result = run_file(source)
