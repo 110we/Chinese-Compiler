@@ -22,9 +22,7 @@ class CompileError(Exception):
 DEFAULT_REGISTRY = Path(__file__).resolve().parents[1] / "data" / "semantics" / "registry.json"
 
 
-def validate_registry(registry: dict) -> dict:
-    if not isinstance(registry, dict) or not isinstance(registry.get("keywords"), dict):
-        raise CompileError("语义注册表格式错误：缺少 keywords 对象")
+def load_registry(path: Path | None = None) -> dict:
     registry_path = path or DEFAULT_REGISTRY
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
