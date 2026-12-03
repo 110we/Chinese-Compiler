@@ -18,7 +18,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
     unihan = load_unihan(unihan_path) if unihan_path else {}
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
-    with output.open("w", encoding="utf-8", newline="\\n") as target:
+    with output.open("w", encoding="utf-8", newline="\n") as target:
         for character in iter_hanzi(hanzi_path):
             record = character_record(character, registry)
             properties = unihan.get(record["codepoint"], {})
@@ -69,6 +69,6 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "requires_semantic_approval": True,
                 },
             }
-            target.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            target.write(json.dumps(profile, ensure_ascii=False) + "\n")
             count += 1
     return count
