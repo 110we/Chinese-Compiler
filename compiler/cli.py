@@ -12,6 +12,7 @@ from .character_registry import CharacterRegistryError, build_manifest, inspect_
 from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
 from .semantic_profiles import build_semantic_profiles
+from .zhss import ZHSSRegistryError, list_zhss, query_zhss
 
 
 def environment_report() -> int:
@@ -75,6 +76,11 @@ def main(argv: list[str] | None = None) -> int:
     profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
     profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
     profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    semantic_query = profile_commands.add_parser("查询", help="查询单字的 ZHSS 项目自定义编程语义")
+    semantic_query.add_argument("character")
+    semantic_query.add_argument("--选择", dest="choice", help="多义字语义 ID 或中文标签")
+    semantic_list = profile_commands.add_parser("列出", help="列出 ZHSS 语义条目")
+    semantic_list.add_argument("--状态", dest="status", choices=["draft", "candidate", "reviewed", "active", "deprecated"])
     args = parser.parse_args(argv)
 
     try:
@@ -95,6 +101,12 @@ def main(argv: list[str] | None = None) -> int:
                 count = build_semantic_profiles(Path(args.output), unihan_path=Path(args.unihan) if args.unihan else None)
                 print(f"逐字语义档案生成完成：{count} 个汉字 -> {args.output}")
                 print("Unihan 字典释义与读音保留来源；它们不会自动成为编程语义或机器指令。")
+                return 0
+            if args.profile_command == "查询":
+                print(json.dumps(query_zhss(args.character, choice=args.choice), ensure_ascii=False, indent=2))
+                return 0
+            if args.profile_command == "列出":
+                print(json.dumps(list_zhss(args.status), ensure_ascii=False, indent=2))
                 return 0
             profile_parser.print_help()
             return 0
@@ -133,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
