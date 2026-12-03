@@ -19,6 +19,8 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(count, 3)
             self.assertEqual([p["character"] for p in profiles], ["一", "行", "龘"])
             self.assertEqual(profiles[0]["symbol_id"], "HZ_4E00")
+            self.assertEqual(profiles[0]["encoding"]["standard"], "HZID")
+            self.assertEqual(profiles[0]["encoding"]["value"], "HZ_4E00")
             self.assertEqual(profiles[0]["lexical_meanings"]["status"], "unreviewed")
             self.assertEqual(profiles[1]["pronunciation"]["status"], "registered_candidates")
             self.assertIsNone(profiles[2]["codegen"])
