@@ -39,7 +39,7 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let arity=match op{
             "PUSH_CONST"|"LOAD_NAME"|"STORE_NAME"|"JUMP"|"JUMP_IF_FALSE"=>1,
             "CALL"=>2,
-            "ADD"|"SUB"|"MUL"|"DIV"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
+            "ADD"|"SUB"|"MUL"|"DIV"|"NEG"|"NOT"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
             _=>return Err(fail(format!("未知操作码：{}",op)))
         };
         if args.len()!=arity{return Err(fail(format!("{} 指令参数数量错误",op)))}
@@ -67,6 +67,7 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let effect:i64=match op{
             "PUSH_CONST"|"LOAD_NAME"=>1,
             "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
+            "NEG"|"NOT"=>0,
             "ADD"|"SUB"|"MUL"|"DIV"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
             "CALL"=>1-args[1].as_array().unwrap().len() as i64,
             _=>0
@@ -122,6 +123,7 @@ fn execute(code:&[Instruction])->Result<HashMap<String,VmValue>,VmError>{
             "PUSH_CONST"=>stack.push(parse_constant(&args[0])?),
             "LOAD_NAME"=>{let n=args[0].as_str().unwrap();let v=locals.get(n).or_else(||globals.get(n)).cloned().ok_or_else(||fail(format!("变量尚未定义：{}",n)))?;stack.push(v)}
             "STORE_NAME"=>{let v=stack.pop().ok_or_else(||fail("STORE_NAME 栈下溢"))?;let n=args[0].as_str().unwrap().to_owned();if frames.is_empty(){globals.insert(n,v);}else{locals.insert(n,v);}}
+            "NEG"|"NOT"=>{let v=stack.pop().ok_or_else(||fail("一元运算栈下溢"))?;let result=match(op,v){("NEG",VmValue::Integer(x))=>VmValue::Integer(x.checked_neg().ok_or_else(||fail("整数取负溢出"))?),("NEG",VmValue::Number(x))=>{let n=-x;if !n.is_finite(){return Err(fail("负号运算溢出"))}VmValue::Number(n)},("NOT",VmValue::Boolean(x))=>VmValue::Boolean(!x),("NEG",_)=>return Err(fail("NEG 只支持数字")),("NOT",_)=>return Err(fail("NOT 只支持布尔值")),_=>return Err(fail("未知一元运算"))};stack.push(result)}
             "ADD"|"SUB"|"MUL"|"DIV"=>{let b=stack.pop().ok_or_else(||fail("算术栈下溢"))?;let a=stack.pop().ok_or_else(||fail("算术栈下溢"))?;stack.push(if op=="ADD"{add(a,b)?}else{numeric(a,b,op)?})}
             "EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>{let b=stack.pop().ok_or_else(||fail("比较栈下溢"))?;let a=stack.pop().ok_or_else(||fail("比较栈下溢"))?;stack.push(VmValue::Boolean(compare(&a,&b,op)?))}
             "JUMP"=>{pc=args[0].as_u64().unwrap() as usize;continue}
