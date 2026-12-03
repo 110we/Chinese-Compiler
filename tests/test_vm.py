@@ -1,9 +1,11 @@
 """中文字节码虚拟机测试。"""
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 from compiler.bytecode import compile_bytecode
-from compiler.vm import VMError, VirtualMachine, run_source
+from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_file, run_source
 
 
 class VirtualMachineTests(unittest.TestCase):
@@ -36,6 +38,22 @@ class VirtualMachineTests(unittest.TestCase):
             VirtualMachine(io.StringIO()).execute([
                 ["PUSH_CONST", "文字"], ["PUSH_CONST", 1], ["ADD"], ["HALT"]
             ])
+
+    def test_serialized_bytecode_runs_without_source(self):
+        source = '显示("字节码可移植")\\n'
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "program.zhbc.json"
+            artifact.write_text(bytecode_json(source), encoding="utf-8")
+            output = io.StringIO()
+            run_bytecode_file(artifact, output)
+            self.assertEqual(output.getvalue(), "字节码可移植\\n")
+
+    def test_unsupported_bytecode_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "future.zhbc.json"
+            artifact.write_text('{"format":"ZHBC","version":99,"instructions":[]}', encoding="utf-8")
+            with self.assertRaises(VMError):
+                run_bytecode_file(artifact, io.StringIO())
 
 
 if __name__ == "__main__":
