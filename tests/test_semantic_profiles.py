@@ -22,6 +22,10 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profiles[0]["lexical_meanings"]["status"], "unreviewed")
             self.assertEqual(profiles[1]["pronunciation"]["status"], "registered_candidates")
             self.assertIsNone(profiles[2]["codegen"])
+            self.assertEqual(profiles[2]["zhss"]["status"], "unassigned")
+            self.assertEqual(profiles[2]["zhss"]["semantic_slot"], "ZHSS.CHAR.U+9F98")
+            self.assertEqual(profiles[1]["zhss"]["status"], "ambiguous")
+            self.assertTrue(profiles[1]["zhss"]["requires_explicit_choice"])
 
     def test_imports_unihan_glosses_and_readings_with_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -42,6 +46,8 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["lexical_meanings"]["external_glosses"][0]["value"], "one; a; an")
             self.assertEqual(profile["pronunciation"]["options"][-1]["value"], "yī")
             self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
+            self.assertEqual(profile["zhss"]["status"], "unassigned")
+            self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
 
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
