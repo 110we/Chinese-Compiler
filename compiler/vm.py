@@ -30,6 +30,16 @@ class VirtualMachine:
             elif op=="STORE_NAME":
                 target=self.locals if self.frames else self.globals
                 target[args[0]]=self._pop(op)
+            elif op in {"NEG","NOT"}:
+                value=self._pop(op)
+                if op=="NEG":
+                    if isinstance(value,bool) or not isinstance(value,(int,float)): raise VMError("NEG 只支持数字")
+                    result=-value
+                    if isinstance(result,float) and not math.isfinite(result): raise VMError("NEG 运算结果不是有限数")
+                    self.stack.append(result)
+                else:
+                    if not isinstance(value,bool): raise VMError("NOT 只支持布尔值")
+                    self.stack.append(not value)
             elif op in {"ADD","SUB","MUL","DIV"}:
                 right,left=self._pop(op),self._pop(op)
                 if op=="ADD":
@@ -88,7 +98,7 @@ class VirtualMachine:
 
 def _validate_instructions(instructions: object) -> None:
     if not isinstance(instructions,list) or not instructions: raise VMError("字节码 instructions 必须是非空数组")
-    arity={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":1,"ADD":0,"SUB":0,"MUL":0,"DIV":0,
+    arity={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":1,"ADD":0,"SUB":0,"MUL":0,"DIV":0,"NEG":0,"NOT":0,
       "EQ":0,"NE":0,"LT":0,"LE":0,"GT":0,"GE":0,"JUMP":1,"JUMP_IF_FALSE":1,"CALL":2,"RETURN":0,"PRINT":0,"HALT":0}
     calls=[]
     for i,ins in enumerate(instructions):
@@ -124,7 +134,7 @@ def _validate_instructions(instructions: object) -> None:
         if op=="CALL":
             effect=1-len(args[1])
         else:
-            effect={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":-1,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,
+            effect={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":-1,"NEG":0,"NOT":0,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,
               "EQ":-1,"NE":-1,"LT":-1,"LE":-1,"GT":-1,"GE":-1,"JUMP":0,"JUMP_IF_FALSE":-1,
               "RETURN":-1,"PRINT":-1,"HALT":0}[op]
         after=depth+effect
