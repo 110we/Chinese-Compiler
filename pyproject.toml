@@ -9,7 +9,7 @@ description = "中文原生编程语言编译器与跨平台运行入口"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "王林" }]
+authors = [{ name = "COXVBN" }]
 dependencies = []
 
 [project.scripts]
@@ -21,3 +21,4 @@ packages = ["compiler"]
 [tool.setuptools.data-files]
 "share/chinese-native-compiler/semantics" = ["data/semantics/registry.json", "data/semantics/zhss-core.json"]
 "share/chinese-native-compiler/hanzi" = ["data/hanzi/hanzi.txt"]
+"share/chinese-native-compiler/encoding" = ["data/encoding/hzid-spec.json"]
