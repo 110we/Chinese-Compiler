@@ -22,14 +22,52 @@ class CompileError(Exception):
 DEFAULT_REGISTRY = Path(__file__).resolve().parents[1] / "data" / "semantics" / "registry.json"
 
 
-def load_registry(path: Path | None = None) -> dict:
+def validate_registry(registry: dict) -> dict:
+    if not isinstance(registry, dict) or not isinstance(registry.get("keywords"), dict):
+        raise CompileError("语义注册表格式错误：缺少 keywords 对象")
     registry_path = path or DEFAULT_REGISTRY
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise CompileError(f"无法读取语义注册表 {registry_path}：{exc}") from exc
+    return validate_registry(registry)
+
+
+def load_registry_from_data(registry: dict) -> dict:
+    return validate_registry(registry)
+
+
+def validate_registry(registry: dict) -> dict:
     if not isinstance(registry, dict) or not isinstance(registry.get("keywords"), dict):
         raise CompileError("语义注册表格式错误：缺少 keywords 对象")
+    single_characters = registry.get("single_characters", {})
+    if not isinstance(single_characters, dict):
+        raise CompileError("语义注册表格式错误：single_characters 必须是对象")
+    for character, definition in single_characters.items():
+        if len(character) != 1 or not isinstance(definition, dict):
+            raise CompileError(f"单字语义定义无效：{character!r}")
+        readings = definition.get("reading_options", [])
+        meanings = definition.get("meaning_options", [])
+        if not isinstance(readings, list) or not isinstance(meanings, list):
+            raise CompileError(f"单字 {character!r} 的读音/含义选项必须是数组")
+        reading_ids = set()
+        for option in readings:
+            if not isinstance(option, dict) or not option.get("id") or not option.get("pinyin"):
+                raise CompileError(f"单字 {character!r} 存在无效读音选项")
+            if option["id"] in reading_ids:
+                raise CompileError(f"单字 {character!r} 的读音选项 ID 重复：{option['id']}")
+            reading_ids.add(option["id"])
+        meaning_ids = set()
+        for option in meanings:
+            if not isinstance(option, dict) or not option.get("id") or not option.get("meaning"):
+                raise CompileError(f"单字 {character!r} 存在无效含义选项")
+            if option["id"] in meaning_ids:
+                raise CompileError(f"单字 {character!r} 的含义选项 ID 重复：{option['id']}")
+            meaning_ids.add(option["id"])
+        if definition.get("selection_policy", "context_then_explicit") not in {
+            "explicit", "context_then_explicit"
+        }:
+            raise CompileError(f"单字 {character!r} 的选择策略无效")
     for word, definition in registry["keywords"].items():
         if not word or not isinstance(definition, dict):
             raise CompileError(f"语义注册表关键字定义无效：{word!r}")
