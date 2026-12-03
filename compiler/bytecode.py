@@ -1,56 +1,74 @@
-"""把中文语言 AST 编译为与 Python 无关的栈式字节码。"""
+"""中文 AST 到 ZHBC v1 字节码的编译器。"""
 from __future__ import annotations
 
-from .chinese_compiler import CompileError, Node, Parser, tokenize, load_registry
-
-
-def _expression(node: Node, code: list[list[object]]) -> None:
-    if node.kind in {"string", "number"}:
-        code.append(["PUSH_CONST", node.value])
-    elif node.kind == "name":
-        code.append(["LOAD_NAME", node.value])
-    elif node.kind in {"add", "subtract", "multiply", "divide"}:
-        children = node.children or []
-        if len(children) != 2:
-            raise CompileError(f"表达式节点结构错误：{node.kind}")
-        _expression(children[0], code)
-        _expression(children[1], code)
-        opcode = {"add": "ADD", "subtract": "SUB", "multiply": "MUL", "divide": "DIV"}[node.kind]
-        code.append([opcode])
-    else:
-        raise CompileError(f"无法生成字节码表达式：{node.kind}")
+from .chinese_compiler import CompileError, Node, Parser, tokenize, load_registry, check_types
 
 
 def compile_bytecode(source: str, registry: dict | None = None) -> list[list[object]]:
-    registry = registry or load_registry()
-    tree = Parser(tokenize(source, registry)).parse()
-    from .chinese_compiler import check_types
-    check_types(tree)
-    code: list[list[object]] = []
-    defined: set[str] = set()
-    for node in tree:
-        if node.kind == "assign":
-            name = str(node.value)
-            if not name.isidentifier():
-                raise CompileError(f"不是有效的变量名称：{name}")
-            expression = (node.children or [])[0]
-            _check_names(expression, defined)
-            _expression(expression, code)
-            code.append(["STORE_NAME", name])
-            defined.add(name)
-        elif node.kind == "show":
-            expression = (node.children or [])[0]
-            _check_names(expression, defined)
-            _expression(expression, code)
-            code.append(["PRINT"])
-        else:
-            raise CompileError(f"未知语句节点：{node.kind}")
+    ast = Parser(tokenize(source, registry or load_registry())).parse()
+    check_types(ast)
+    functions = {n.value:n for n in ast if n.kind == "function"}
+    code: list[list[object]] = [["JUMP", -1]]
+    function_targets: dict[str,int] = {}
+    pending_calls: list[tuple[int,str]] = []
+
+    def expression(node: Node) -> None:
+        if node.kind in {"string","number","boolean"}:
+            code.append(["PUSH_CONST", node.value])
+        elif node.kind == "name":
+            code.append(["LOAD_NAME", node.value])
+        elif node.kind == "call":
+            for arg in node.children or []: expression(arg)
+            if node.value not in functions: raise CompileError(f"函数尚未定义：{node.value}")
+            params=[p.value for p in functions[node.value].extra.get("parameters",[])]
+            pending_calls.append((len(code),str(node.value)))
+            code.append(["CALL",-1,params])
+        elif node.kind in {"add","subtract","multiply","divide","compare_eq","compare_ne","compare_lt","compare_le","compare_gt","compare_ge"}:
+            for child in node.children or []: expression(child)
+            opcode={"add":"ADD","subtract":"SUB","multiply":"MUL","divide":"DIV",
+              "compare_eq":"EQ","compare_ne":"NE","compare_lt":"LT","compare_le":"LE",
+              "compare_gt":"GT","compare_ge":"GE"}[node.kind]
+            code.append([opcode])
+        else: raise CompileError(f"无法生成字节码表达式：{node.kind}")
+
+    def statements(body: list[Node]) -> None:
+        for node in body:
+            if node.kind == "assign":
+                expression(node.children[0]); code.append(["STORE_NAME",str(node.value)])
+            elif node.kind == "show":
+                expression(node.children[0]); code.append(["PRINT"])
+            elif node.kind == "if":
+                expression(node.children[0])
+                branch=len(code); code.append(["JUMP_IF_FALSE",-1])
+                statements(node.extra.get("body",[]))
+                if node.extra.get("else_body"):
+                    skip=len(code); code.append(["JUMP",-1])
+                    code[branch][1]=len(code)
+                    statements(node.extra["else_body"])
+                    code[skip][1]=len(code)
+                else: code[branch][1]=len(code)
+            elif node.kind == "while":
+                start=len(code); expression(node.children[0])
+                exit_jump=len(code); code.append(["JUMP_IF_FALSE",-1])
+                statements(node.extra.get("body",[]))
+                code.append(["JUMP",start]); code[exit_jump][1]=len(code)
+            elif node.kind == "return":
+                expression(node.children[0]); code.append(["RETURN"])
+            elif node.kind == "function":
+                continue
+            else: raise CompileError(f"未知语句节点：{node.kind}")
+
+    for name,fn in functions.items():
+        function_targets[name]=len(code)
+        for statement in fn.extra.get("body",[]): 
+            if statement.kind == "return":
+                expression(statement.children[0]); code.append(["RETURN"])
+            else:
+                statements([statement])
+    main_start=len(code)
+    code[0][1]=main_start
+    statements([n for n in ast if n.kind!="function"])
     code.append(["HALT"])
+    for index,name in pending_calls:
+        code[index][1]=function_targets[name]
     return code
-
-
-def _check_names(node: Node, defined: set[str]) -> None:
-    if node.kind == "name" and str(node.value) not in defined:
-        raise CompileError(f"变量尚未定义：{node.value}")
-    for child in node.children or []:
-        _check_names(child, defined)

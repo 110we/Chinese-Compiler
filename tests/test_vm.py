@@ -43,6 +43,21 @@ class VirtualMachineTests(unittest.TestCase):
         run_source('显示(("甲" + "乙"))\n', output)
         self.assertEqual(output.getvalue(), "甲乙\n")
 
+    def test_if_else_and_boolean_comparison(self):
+        output = io.StringIO()
+        run_source('变量 n = 2\n若 (n < 3) {\n显示("是")\n} 否则 {\n显示("否")\n}\n', output)
+        self.assertEqual(output.getvalue(), "是\n")
+
+    def test_while_loop(self):
+        output = io.StringIO()
+        run_source('变量 n = 0\n循环 (n < 3) {\n显示(n)\n变量 n = n + 1\n}\n', output)
+        self.assertEqual(output.getvalue(), "0\n1\n2\n")
+
+    def test_function_call_and_return(self):
+        output = io.StringIO()
+        run_source('函数 加一(x) {\n返回 x + 1\n}\n显示(加一(41))\n', output)
+        self.assertEqual(output.getvalue(), "42\n")
+
     def test_bytecode_has_halt(self):
         code = compile_bytecode('显示("ok")\n')
         self.assertEqual(code[-1], ["HALT"])
@@ -99,8 +114,10 @@ class VirtualMachineTests(unittest.TestCase):
     def test_rejects_compound_constant(self):
         self._assert_invalid_artifact([["PUSH_CONST", {"x": 1}], ["PRINT"], ["HALT"]])
 
-    def test_rejects_boolean_constant(self):
-        self._assert_invalid_artifact([["PUSH_CONST", True], ["PRINT"], ["HALT"]])
+    def test_boolean_constant_is_supported(self):
+        output = io.StringIO()
+        VirtualMachine(output).execute([["PUSH_CONST", True], ["PRINT"], ["HALT"]])
+        self.assertEqual(output.getvalue(), "True\n")
 
     def test_rejects_non_finite_constant(self):
         self._assert_invalid_artifact([["PUSH_CONST", float("inf")], ["PRINT"], ["HALT"]])

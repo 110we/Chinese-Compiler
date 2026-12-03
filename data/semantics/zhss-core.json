@@ -308,6 +308,30 @@
       "origin": "ZHSS_PROJECT_DEFINED",
       "codegen": null,
       "selection_policy": "explicit"
+    },
+    {
+      "character": "循",
+      "symbol_id": "HZ_5FAA",
+      "semantic_id": "ZHSS.CTRL.WHILE",
+      "category": "control",
+      "label_zh": "条件循环",
+      "definition": "当条件为真时重复执行代码块。",
+      "status": "draft",
+      "origin": "ZHSS_PROJECT_DEFINED",
+      "codegen": null,
+      "selection_policy": "single_candidate"
+    },
+    {
+      "character": "返",
+      "symbol_id": "HZ_8FD4",
+      "semantic_id": "ZHSS.FUNCTION.RETURN",
+      "category": "function",
+      "label_zh": "函数返回",
+      "definition": "从当前函数返回一个值。",
+      "status": "draft",
+      "origin": "ZHSS_PROJECT_DEFINED",
+      "codegen": null,
+      "selection_policy": "single_candidate"
     }
   ]
 }

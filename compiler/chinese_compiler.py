@@ -137,7 +137,8 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
         node[""] = token_kind
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
-    punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH"}
+    punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "<": "LT", ">": "GT"}
+    multi = {"==": "EQEQ", "!=": "NE", "<=": "LE", ">=": "GE"}
     while i < len(source):
         ch = source[i]
         if ch in " \t\r":
@@ -210,6 +211,12 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             value = source[start:i]
             tokens.append(Token("IDENT", value, line, start_col))
             continue
+        pair = source[i:i + 2]
+        if pair in multi:
+            tokens.append(Token(multi[pair], pair, line, col))
+            i += 2
+            col += 2
+            continue
         if ch in punctuation:
             tokens.append(Token(punctuation[ch], ch, line, col))
             i += 1
@@ -228,218 +235,205 @@ class Node:
     node_id: str | None = None
     node_type_id: str | None = None
     inferred_type: str | None = None
-
+    extra: dict | None = None
 
 AST_NODE_TYPE_IDS = {
-    "assign": "ZHAST.STMT.ASSIGN",
-    "show": "ZHAST.STMT.SHOW",
-    "string": "ZHAST.EXPR.STRING",
-    "number": "ZHAST.EXPR.NUMBER",
-    "name": "ZHAST.EXPR.NAME",
-    "add": "ZHAST.EXPR.ADD",
-    "subtract": "ZHAST.EXPR.SUBTRACT",
-    "multiply": "ZHAST.EXPR.MULTIPLY",
-    "divide": "ZHAST.EXPR.DIVIDE",
+    "assign":"ZHAST.STMT.ASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
+    "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
+    "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
+    "divide":"ZHAST.EXPR.DIVIDE","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
+    "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
+    "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
+    "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
 }
 
-
-def assign_node_ids(nodes: list[Node]) -> list[Node]:
-    """Assign deterministic path IDs and stable node-kind IDs to a parsed AST."""
-    def visit(node: Node, path: str) -> None:
-        try:
-            node.node_type_id = AST_NODE_TYPE_IDS[node.kind]
-        except KeyError as exc:
-            raise CompileError(f"AST 节点类型未登记：{node.kind}") from exc
-        node.node_id = path
-        for index, child in enumerate(node.children or [], 1):
-            visit(child, f"{path}_{index:04d}")
-
-    for index, node in enumerate(nodes, 1):
-        visit(node, f"ZHAST_{index:04d}")
+def assign_node_ids(nodes):
+    def visit(node,path):
+        if node.kind not in AST_NODE_TYPE_IDS: raise CompileError(f"AST 节点类型未登记：{node.kind}")
+        node.node_type_id=AST_NODE_TYPE_IDS[node.kind]; node.node_id=path
+        for i,ch in enumerate(node.children or [],1): visit(ch,f"{path}_{i:04d}")
+        for key,prefix in (("body","B"),("else_body","E"),("parameters","P")):
+            for i,ch in enumerate((node.extra or {}).get(key,[]),1): visit(ch,f"{path}_{prefix}{i:04d}")
+    for i,node in enumerate(nodes,1): visit(node,f"ZHAST_{i:04d}")
     return nodes
 
-
-def check_types(nodes: list[Node]) -> dict[str, str]:
-    """Perform declaration-order type inference for the current scalar language."""
-    symbols: dict[str, str] = {}
-
-    def infer(node: Node) -> str:
-        if node.kind == "string":
-            result = "string"
-        elif node.kind == "number":
-            result = "number"
-        elif node.kind == "name":
-            name = str(node.value)
-            if name not in symbols:
-                raise CompileError(f"变量尚未定义：{name}")
-            result = symbols[name]
-        elif node.kind in {"add", "subtract", "multiply", "divide"}:
-            children = node.children or []
-            if len(children) != 2:
-                raise CompileError(f"表达式节点结构错误：{node.kind}")
-            left, right = infer(children[0]), infer(children[1])
-            if node.kind == "add":
-                if left != right or left not in {"number", "string"}:
-                    raise CompileError(f"加法两侧类型不兼容：{left} + {right}")
-                result = left
-            else:
-                if left != "number" or right != "number":
-                    raise CompileError(f"{node.kind} 只支持数字，实际为 {left} 与 {right}")
-                result = "number"
-        else:
-            raise CompileError(f"无法推导 AST 节点类型：{node.kind}")
-        node.inferred_type = result
-        return result
-
-    for statement in nodes:
-        if statement.kind == "assign":
-            name = str(statement.value)
-            expression = (statement.children or [])[0]
-            statement.inferred_type = infer(expression)
-            symbols[name] = statement.inferred_type
-        elif statement.kind == "show":
-            statement.inferred_type = infer((statement.children or [])[0])
-        else:
-            raise CompileError(f"未知语句节点：{statement.kind}")
-    return symbols
-
-
 class Parser:
-    def __init__(self, tokens: list[Token]):
-        self.tokens = tokens
-        self.pos = 0
-
-    def current(self) -> Token:
-        return self.tokens[self.pos]
-
-    def take(self, kind: str) -> Token:
-        token = self.current()
-        if token.kind != kind:
-            raise CompileError(
-                f"{token.line}:{token.column}: 需要 {kind}，实际得到 {token.value or token.kind}"
-            )
-        self.pos += 1
-        return token
-
-    def parse(self) -> list[Node]:
-        statements: list[Node] = []
-        while self.current().kind != "EOF":
-            if self.current().kind == "NEWLINE":
-                self.pos += 1
-                continue
-            statements.append(self.statement())
-            if self.current().kind == "NEWLINE":
-                while self.current().kind == "NEWLINE":
-                    self.pos += 1
-            elif self.current().kind != "EOF":
-                token = self.current()
-                raise CompileError(f"{token.line}:{token.column}: 每条语句必须独占一行")
-        return assign_node_ids(statements)
-
-    def statement(self) -> Node:
-        if self.current().kind == "VAR":
-            self.take("VAR")
-            name = self.take("IDENT").value
-            self.take("EQUAL")
-            return Node("assign", name, [self.expression()])
-        if self.current().kind == "SHOW":
-            self.take("SHOW")
-            self.take("LPAREN")
-            expr = self.expression()
-            self.take("RPAREN")
-            return Node("show", children=[expr])
-        token = self.current()
-        raise CompileError(f"{token.line}:{token.column}: 不认识的语句 {token.value!r}")
-
-    def expression(self) -> Node:
-        node = self.term()
-        while self.current().kind in {"PLUS", "MINUS"}:
-            operator = self.current().kind
-            self.pos += 1
-            right = self.term()
-            node = Node({"PLUS": "add", "MINUS": "subtract"}[operator], children=[node, right])
+    def __init__(self,tokens): self.tokens=tokens; self.pos=0
+    def current(self): return self.tokens[self.pos]
+    def take(self,kind):
+        token=self.current()
+        if token.kind!=kind: raise CompileError(f"{token.line}:{token.column}: 需要 {kind}，实际得到 {token.value or token.kind}")
+        self.pos+=1; return token
+    def skip_newlines(self):
+        while self.current().kind=="NEWLINE": self.pos+=1
+    def parse(self):
+        result=self.block("EOF"); self.take("EOF"); return assign_node_ids(result)
+    def block(self,end):
+        result=[]; self.skip_newlines()
+        while self.current().kind!=end:
+            if self.current().kind=="EOF" and end!="EOF": raise CompileError("代码块缺少右花括号")
+            result.append(self.statement())
+            if self.current().kind not in {"NEWLINE",end,"EOF"}: raise CompileError("语句之间需要换行")
+            self.skip_newlines()
+        return result
+    def braced(self):
+        self.take("LBRACE"); result=self.block("RBRACE"); self.take("RBRACE"); return result
+    def statement(self):
+        k=self.current().kind
+        if k=="VAR":
+            self.take("VAR"); name=self.take("IDENT").value; self.take("EQUAL"); return Node("assign",name,[self.expression()])
+        if k=="SHOW":
+            self.take("SHOW"); self.take("LPAREN"); e=self.expression(); self.take("RPAREN"); return Node("show",children=[e])
+        if k=="IF":
+            self.take("IF"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN"); body=self.braced(); self.skip_newlines()
+            other=[]
+            if self.current().kind=="ELSE": self.take("ELSE"); other=self.braced()
+            return Node("if",children=[cond],extra={"body":body,"else_body":other})
+        if k=="WHILE":
+            self.take("WHILE"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN")
+            return Node("while",children=[cond],extra={"body":self.braced()})
+        if k=="FUNCTION":
+            self.take("FUNCTION"); name=self.take("IDENT").value; self.take("LPAREN"); params=[]
+            if self.current().kind!="RPAREN":
+                while True:
+                    params.append(Node("parameter",self.take("IDENT").value))
+                    if self.current().kind!="COMMA": break
+                    self.take("COMMA")
+            self.take("RPAREN"); return Node("function",name,extra={"parameters":params,"body":self.braced()})
+        if k=="RETURN": self.take("RETURN"); return Node("return",children=[self.expression()])
+        t=self.current(); raise CompileError(f"{t.line}:{t.column}: 不认识的语句 {t.value!r}")
+    def expression(self):
+        node=self.arithmetic()
+        ops={"EQEQ":"compare_eq","NE":"compare_ne","LT":"compare_lt","LE":"compare_le","GT":"compare_gt","GE":"compare_ge"}
+        if self.current().kind in ops:
+            op=ops[self.current().kind]; self.pos+=1; node=Node(op,children=[node,self.arithmetic()])
+            if self.current().kind in ops: raise CompileError("不支持连续比较")
         return node
-
-    def term(self) -> Node:
-        node = self.factor()
-        while self.current().kind in {"STAR", "SLASH"}:
-            operator = self.current().kind
-            self.pos += 1
-            right = self.factor()
-            node = Node({"STAR": "multiply", "SLASH": "divide"}[operator], children=[node, right])
+    def arithmetic(self):
+        node=self.term()
+        while self.current().kind in {"PLUS","MINUS"}:
+            op=self.current().kind; self.pos+=1; node=Node({"PLUS":"add","MINUS":"subtract"}[op],children=[node,self.term()])
         return node
+    def term(self):
+        node=self.factor()
+        while self.current().kind in {"STAR","SLASH"}:
+            op=self.current().kind; self.pos+=1; node=Node({"STAR":"multiply","SLASH":"divide"}[op],children=[node,self.factor()])
+        return node
+    def factor(self):
+        t=self.current()
+        if t.kind=="STRING": self.pos+=1; return Node("string",t.value)
+        if t.kind=="NUMBER":
+            self.pos+=1
+            try: v=float(t.value) if "." in t.value else int(t.value)
+            except ValueError as exc: raise CompileError("数字格式错误") from exc
+            return Node("number",v)
+        if t.kind in {"TRUE","FALSE"}: self.pos+=1; return Node("boolean",t.kind=="TRUE")
+        if t.kind=="IDENT":
+            self.pos+=1
+            if self.current().kind=="LPAREN":
+                self.take("LPAREN"); args=[]
+                if self.current().kind!="RPAREN":
+                    while True:
+                        args.append(self.expression())
+                        if self.current().kind!="COMMA": break
+                        self.take("COMMA")
+                self.take("RPAREN"); return Node("call",t.value,args)
+            return Node("name",t.value)
+        if t.kind=="LPAREN": self.take("LPAREN"); e=self.expression(); self.take("RPAREN"); return e
+        raise CompileError("此处需要字符串、数字、布尔值、变量或函数调用")
 
-    def factor(self) -> Node:
-        token = self.current()
-        if token.kind == "STRING":
-            self.pos += 1
-            return Node("string", token.value)
-        if token.kind == "NUMBER":
-            self.pos += 1
-            try:
-                value = float(token.value) if "." in token.value else int(token.value)
-            except ValueError:
-                raise CompileError(f"{token.line}:{token.column}: 数字格式错误 {token.value!r}")
-            return Node("number", value)
-        if token.kind == "IDENT":
-            self.pos += 1
-            return Node("name", token.value)
-        if token.kind == "LPAREN":
-            self.take("LPAREN")
-            expression = self.expression()
-            self.take("RPAREN")
-            return expression
-        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字、变量或括号表达式")
+def check_types(nodes):
+    funcs={n.value:n for n in nodes if n.kind=="function"}
+    if len(funcs)!=sum(n.kind=="function" for n in nodes): raise CompileError("函数名称重复")
+    sig={}
+    for name,fn in funcs.items():
+        ps=[p.value for p in fn.extra.get("parameters",[])]
+        if len(ps)!=len(set(ps)): raise CompileError(f"函数 {name} 参数重复")
+        body=fn.extra.get("body",[])
+        if not body or body[-1].kind!="return": raise CompileError(f"函数 {name} 必须以“返回 表达式”结束")
+        sig[name]={"params":ps,"return":"any"}
+    def infer(n,env):
+        if n.kind=="string": typ="string"
+        elif n.kind=="number": typ="number"
+        elif n.kind=="boolean": typ="boolean"
+        elif n.kind=="name":
+            if n.value not in env: raise CompileError(f"变量尚未定义：{n.value}")
+            typ=env[n.value]
+        elif n.kind=="call":
+            if n.value not in sig: raise CompileError(f"函数尚未定义：{n.value}")
+            args=n.children or []; spec=sig[n.value]
+            if len(args)!=len(spec["params"]): raise CompileError(f"函数 {n.value} 参数数量错误")
+            for arg in args: infer(arg,env)
+            typ=spec["return"]
+        elif n.kind in {"add","subtract","multiply","divide"}:
+            l,r=[infer(x,env) for x in n.children or []]
+            if n.kind=="add":
+                if l==r and l in {"number","string"}: typ=l
+                elif "any" in {l,r}: typ="any"
+                else: raise CompileError(f"加法类型不兼容：{l} + {r}")
+            else:
+                if l not in {"number","any"} or r not in {"number","any"}: raise CompileError("算术运算只支持数字")
+                typ="number"
+        elif n.kind.startswith("compare_"):
+            l,r=[infer(x,env) for x in n.children or []]
+            if l!=r and "any" not in {l,r}: raise CompileError("比较两侧类型不一致")
+            if n.kind not in {"compare_eq","compare_ne"} and l not in {"number","any"}: raise CompileError("大小比较只支持数字")
+            typ="boolean"
+        else: raise CompileError(f"无法推导节点类型：{n.kind}")
+        n.inferred_type=typ; return typ
+    def block(body,env,in_fn=False):
+        local=dict(env)
+        for st in body:
+            if st.kind=="assign": st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
+            elif st.kind=="show": st.inferred_type=infer(st.children[0],local)
+            elif st.kind in {"if","while"}:
+                if infer(st.children[0],local) not in {"boolean","any"}: raise CompileError("条件表达式必须为布尔值")
+                block(st.extra.get("body",[]),local,in_fn); block(st.extra.get("else_body",[]),local,in_fn)
+            elif st.kind=="return":
+                if not in_fn: raise CompileError("返回只能出现在函数内")
+                st.inferred_type=infer(st.children[0],local)
+            elif st.kind=="function": raise CompileError("函数定义只能出现在顶层")
+    for name,fn in funcs.items():
+        block(fn.extra["body"],{p:"any" for p in sig[name]["params"]},True)
+        sig[name]["return"]=fn.extra["body"][-1].inferred_type or "any"; fn.inferred_type=sig[name]["return"]
+    block([n for n in nodes if n.kind!="function"],{})
+    return {}
 
-
-def py_expr(node: Node) -> str:
-    if node.kind == "string":
-        return repr(node.value)
-    if node.kind == "number":
-        return repr(node.value)
-    if node.kind == "name":
-        return str(node.value)
-    operators = {"add": "+", "subtract": "-", "multiply": "*", "divide": "/"}
-    if node.kind in operators:
-        children = node.children or []
-        if len(children) != 2:
-            raise CompileError(f"表达式节点结构错误：{node.kind}")
-        return f"({py_expr(children[0])} {operators[node.kind]} {py_expr(children[1])})"
+def py_expr(node):
+    if node.kind=="string": return repr(node.value)
+    if node.kind=="number": return repr(node.value)
+    if node.kind=="boolean": return "True" if node.value else "False"
+    if node.kind=="name": return str(node.value)
+    if node.kind=="call": return f"{node.value}({', '.join(py_expr(x) for x in node.children or [])})"
+    ops={"add":"+","subtract":"-","multiply":"*","divide":"/","compare_eq":"==","compare_ne":"!=","compare_lt":"<","compare_le":"<=","compare_gt":">","compare_ge":">="}
+    if node.kind in ops: return f"({py_expr(node.children[0])} {ops[node.kind]} {py_expr(node.children[1])})"
     raise CompileError(f"无法生成表达式：{node.kind}")
 
-
-def compile_source(source: str, registry: dict | None = None) -> str:
-    registry = registry or load_registry()
-    ast = Parser(tokenize(source, registry)).parse()
-    check_types(ast)
-    output = [
-        "# 由中文原生编译器生成；请检查后再运行。",
-        "import sys",
-        "if hasattr(sys.stdout, \"reconfigure\"):",
-        "    sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"backslashreplace\")",
-    ]
-    defined: set[str] = set()
-    for node in ast:
-        if node.kind == "assign":
-            name = str(node.value)
-            if not name.isidentifier() or keyword.iskeyword(name):
-                raise CompileError(f"不是有效的变量名称：{name}")
-            expr = (node.children or [])[0]
-            for used_name in walk_names(expr):
-                if used_name not in defined:
-                    raise CompileError(f"变量尚未定义：{used_name}")
-            output.append(f"{name} = {py_expr(expr)}")
-            defined.add(name)
-        elif node.kind == "show":
-            expr = (node.children or [])[0]
-            for used_name in walk_names(expr):
-                if used_name not in defined:
-                    raise CompileError(f"变量尚未定义：{used_name}")
-            output.append(f"print({py_expr(expr)})")
-        else:
-            raise CompileError(f"未知语句节点：{node.kind}")
-    return "\n".join(output) + "\n"
-
+def compile_source(source,registry=None):
+    ast=Parser(tokenize(source,registry or load_registry())).parse(); check_types(ast)
+    output=["# 由中文原生编译器生成；请检查后再运行。","import sys","if hasattr(sys.stdout, 'reconfigure'):","    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')"]
+    def emit(body,indent=0):
+        pad="    "*indent
+        for n in body:
+            if n.kind=="assign":
+                if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效标识符：{n.value}")
+                output.append(pad+f"{n.value} = {py_expr(n.children[0])}")
+            elif n.kind=="show": output.append(pad+f"print({py_expr(n.children[0])})")
+            elif n.kind=="if":
+                output.append(pad+f"if {py_expr(n.children[0])}:"); emit(n.extra.get("body",[]) or [Node("pass")],indent+1)
+                if n.extra.get("else_body"): output.append(pad+"else:"); emit(n.extra["else_body"],indent+1)
+            elif n.kind=="while":
+                output.append(pad+f"while {py_expr(n.children[0])}:"); emit(n.extra.get("body",[]) or [Node("pass")],indent+1)
+            elif n.kind=="function":
+                if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效函数名：{n.value}")
+                params=[p.value for p in n.extra.get("parameters",[])]
+                if any(not p.isidentifier() or keyword.iskeyword(p) for p in params): raise CompileError("函数参数名称无效")
+                ps=", ".join(params); output.append(pad+f"def {n.value}({ps}):"); emit(n.extra["body"],indent+1)
+            elif n.kind=="return": output.append(pad+f"return {py_expr(n.children[0])}")
+            elif n.kind=="pass": output.append(pad+"pass")
+    emit([n for n in ast if n.kind=="function"])
+    emit([n for n in ast if n.kind!="function"])
+    return "\n".join(output)+"\n"
 
 def walk_names(node: Node) -> Iterable[str]:
     if node.kind == "name":

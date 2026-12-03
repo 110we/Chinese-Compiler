@@ -52,6 +52,20 @@ class CompilerTests(unittest.TestCase):
     def test_static_type_checker_accepts_numeric_and_string_addition(self):
         compiler.compile_source('显示(1 + 2)\n显示("甲" + "乙")')
 
+    def test_control_flow_function_ast_ids(self):
+        source = '函数 加一(x) {\n返回 x + 1\n}\n若 (真) {\n显示(加一(2))\n} 否则 {\n显示(0)\n}'
+        ast = compiler.Parser(compiler.tokenize(source)).parse()
+        self.assertEqual(ast[0].node_type_id, "ZHAST.DECL.FUNCTION")
+        self.assertEqual(ast[1].node_type_id, "ZHAST.STMT.IF")
+        self.assertEqual(ast[0].extra["body"][-1].node_type_id, "ZHAST.STMT.RETURN")
+
+    def test_python_backend_compiles_control_flow_and_functions(self):
+        source = '函数 加一(x) {\n返回 x + 1\n}\n若 (真) {\n显示(加一(2))\n} 否则 {\n显示(0)\n}'
+        generated = compiler.compile_source(source)
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("def 加一(x):", generated)
+        self.assertIn("if True:", generated)
+
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")

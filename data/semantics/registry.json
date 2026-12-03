@@ -26,6 +26,55 @@
       "meaning": "输出表达式的值",
       "arity": "one_expression",
       "status": "active"
+    },
+    "若": {
+      "token": "IF",
+      "category": "control",
+      "meaning": "条件成立时执行代码块",
+      "arity": "condition_and_block",
+      "status": "active"
+    },
+    "否则": {
+      "token": "ELSE",
+      "category": "control",
+      "meaning": "条件不成立时执行代码块",
+      "arity": "block",
+      "status": "active"
+    },
+    "循环": {
+      "token": "WHILE",
+      "category": "control",
+      "meaning": "当条件成立时重复执行代码块",
+      "arity": "condition_and_block",
+      "status": "active"
+    },
+    "函数": {
+      "token": "FUNCTION",
+      "category": "function",
+      "meaning": "定义具名函数",
+      "arity": "name_parameters_and_block",
+      "status": "active"
+    },
+    "返回": {
+      "token": "RETURN",
+      "category": "function",
+      "meaning": "从当前函数返回值",
+      "arity": "one_expression",
+      "status": "active"
+    },
+    "真": {
+      "token": "TRUE",
+      "category": "literal",
+      "meaning": "布尔真值",
+      "arity": "none",
+      "status": "active"
+    },
+    "假": {
+      "token": "FALSE",
+      "category": "literal",
+      "meaning": "布尔假值",
+      "arity": "none",
+      "status": "active"
     }
   },
   "operators": {
@@ -37,6 +86,36 @@
     "=": {
       "category": "assignment",
       "meaning": "变量赋值",
+      "status": "active"
+    },
+    "==": {
+      "category": "comparison",
+      "meaning": "相等比较",
+      "status": "active"
+    },
+    "!=": {
+      "category": "comparison",
+      "meaning": "不等比较",
+      "status": "active"
+    },
+    "<": {
+      "category": "comparison",
+      "meaning": "小于比较",
+      "status": "active"
+    },
+    "<=": {
+      "category": "comparison",
+      "meaning": "小于等于比较",
+      "status": "active"
+    },
+    ">": {
+      "category": "comparison",
+      "meaning": "大于比较",
+      "status": "active"
+    },
+    ">=": {
+      "category": "comparison",
+      "meaning": "大于等于比较",
       "status": "active"
     }
   },

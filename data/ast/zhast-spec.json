@@ -18,12 +18,27 @@
     "add": "ZHAST.EXPR.ADD",
     "subtract": "ZHAST.EXPR.SUBTRACT",
     "multiply": "ZHAST.EXPR.MULTIPLY",
-    "divide": "ZHAST.EXPR.DIVIDE"
+    "divide": "ZHAST.EXPR.DIVIDE",
+    "boolean": "ZHAST.EXPR.BOOLEAN",
+    "compare_eq": "ZHAST.EXPR.COMPARE.EQ",
+    "compare_ne": "ZHAST.EXPR.COMPARE.NE",
+    "compare_lt": "ZHAST.EXPR.COMPARE.LT",
+    "compare_le": "ZHAST.EXPR.COMPARE.LE",
+    "compare_gt": "ZHAST.EXPR.COMPARE.GT",
+    "compare_ge": "ZHAST.EXPR.COMPARE.GE",
+    "if": "ZHAST.STMT.IF",
+    "while": "ZHAST.STMT.WHILE",
+    "function": "ZHAST.DECL.FUNCTION",
+    "return": "ZHAST.STMT.RETURN",
+    "call": "ZHAST.EXPR.CALL",
+    "parameter": "ZHAST.DECL.PARAMETER"
   },
   "annotations": {
     "inferred_type": [
       "number",
       "string",
+      "boolean",
+      "null",
       null
     ]
   },
@@ -31,5 +46,11 @@
     "HZID character identity, ZHSS semantic identity, ZHAST syntax identity and ZHBC opcodes are separate namespaces.",
     "Node path IDs are not promised to survive edits that change sibling ordering.",
     "Unknown AST node kinds must be rejected rather than assigned guessed identifiers."
-  ]
+  ],
+  "control_flow": {
+    "if": "condition:boolean; then:statement[]; else:statement[]",
+    "while": "condition:boolean; body:statement[]",
+    "function": "name:string; parameters:identifier[]; body:statement[]",
+    "return": "expression:expression"
+  }
 }
