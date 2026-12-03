@@ -41,5 +41,12 @@ class ZHSSTests(unittest.TestCase):
         with self.assertRaises(ZHSSRegistryError):
             validate_zhss_registry(registry)
 
+    def test_new_arithmetic_opcodes_are_accepted(self):
+        for opcode in ("SUB", "MUL", "DIV"):
+            registry = load_zhss_registry()
+            registry["entries"][0]["status"] = "active"
+            registry["entries"][0]["codegen"] = {"target": "ZHBC", "opcode": opcode, "status": "active"}
+            validate_zhss_registry(registry)
+
 if __name__ == "__main__":
     unittest.main()
