@@ -1,7 +1,9 @@
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).parents[1] / "compiler" / "chinese_compiler.py"
 SPEC = importlib.util.spec_from_file_location("chinese_compiler", MODULE_PATH)
@@ -69,6 +71,17 @@ class CompilerTests(unittest.TestCase):
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
+
+    def test_data_resolver_finds_current_source_checkout(self):
+        from compiler.paths import resolve_data_file
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            registry_path = checkout / "data" / "semantics" / "registry.json"
+            registry_path.parent.mkdir(parents=True)
+            registry_path.write_text("{}", encoding="utf-8")
+            with patch("compiler.paths.Path.cwd", return_value=checkout):
+                resolved = resolve_data_file("semantics/registry.json")
+            self.assertEqual(resolved, registry_path)
 
     def test_keywords_are_loaded_from_registry(self):
         registry = compiler.load_registry()

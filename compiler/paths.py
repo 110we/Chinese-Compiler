@@ -17,6 +17,12 @@ def _data_roots() -> list[Path]:
     if override:
         roots.append(Path(override).expanduser())
 
+    # Also support running a checkout while the imported Python package comes
+    # from site-packages (a common situation after an earlier pip installation).
+    current = Path.cwd()
+    for directory in (current, *current.parents):
+        roots.append(directory / "data")
+
     roots.append(PACKAGE_DATA)
     # data_files are installed below the active scheme's data directory.
     for scheme in (None, "posix_user", "nt_user"):
