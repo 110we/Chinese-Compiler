@@ -87,7 +87,7 @@ class CompilerTests(unittest.TestCase):
             compiler.compile_source("显示(非1)")
 
     def test_logical_operators_compile_with_precedence(self):
-        generated = compiler.compile_source("显示(真 且 非 假)\\n显示(假 或 真)")
+        generated = compiler.compile_source("显示(真 且 非 假)\n显示(假 或 真)")
         compile(generated, "<zhong>", "exec")
         self.assertIn("(True and (not False))", generated)
         self.assertIn("(False or True)", generated)
