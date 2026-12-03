@@ -19,6 +19,27 @@ class CompileError(Exception):
     pass
 
 
+DEFAULT_REGISTRY = Path(__file__).resolve().parents[1] / "data" / "semantics" / "registry.json"
+
+
+def load_registry(path: Path | None = None) -> dict:
+    registry_path = path or DEFAULT_REGISTRY
+    try:
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CompileError(f"无法读取语义注册表 {registry_path}：{exc}") from exc
+    if not isinstance(registry, dict) or not isinstance(registry.get("keywords"), dict):
+        raise CompileError("语义注册表格式错误：缺少 keywords 对象")
+    for word, definition in registry["keywords"].items():
+        if not word or not isinstance(definition, dict):
+            raise CompileError(f"语义注册表关键字定义无效：{word!r}")
+        if definition.get("status") != "active":
+            continue
+        if not isinstance(definition.get("token"), str):
+            raise CompileError(f"关键字 {word!r} 缺少 token 类型")
+    return registry
+
+
 @dataclass(frozen=True)
 class Token:
     kind: str
@@ -38,7 +59,9 @@ def is_identifier_continue(ch: str) -> bool:
     return is_han_or_identifier_start(ch) or unicodedata.category(ch).startswith("N")
 
 
-def tokenize(source: str) -> list[Token]:
+def tokenize(source: str, registry: dict | None = None) -> list[Token]:
+    registry = registry or load_registry()
+    keyword_tokens = {word: definition[\"token\"] for word, definition in registry[\"keywords\"].items() if definition.get(\"status\") == \"active\"}
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
     punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
@@ -97,7 +120,7 @@ def tokenize(source: str) -> list[Token]:
                 i += 1
                 col += 1
             value = source[start:i]
-            kind = {"变量": "VAR", "显示": "SHOW"}.get(value, "IDENT")
+            kind = keyword_tokens.get(value, "IDENT")
             tokens.append(Token(kind, value, line, start_col))
             continue
         if ch in punctuation:
@@ -201,8 +224,9 @@ def py_expr(node: Node) -> str:
     raise CompileError(f"无法生成表达式：{node.kind}")
 
 
-def compile_source(source: str) -> str:
-    ast = Parser(tokenize(source)).parse()
+def compile_source(source: str, registry: dict | None = None) -> str:
+    registry = registry or load_registry()
+    ast = Parser(tokenize(source, registry)).parse()
     output = ["# 由中文原生编译器生成；请检查后再运行。"]
     defined: set[str] = set()
     for node in ast:
