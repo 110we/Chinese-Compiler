@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
 from .unihan_import import load_unihan
+from .zhss import load_zhss_registry
 
 PROFILE_VERSION = 1
 
@@ -16,6 +17,10 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
     """生成全量 JSONL 档案；有来源的 Unihan 属性与编程语义严格分离。"""
     registry = _read_registry(registry_path)
     unihan = load_unihan(unihan_path) if unihan_path else {}
+    zhss_entries = load_zhss_registry()['entries']
+    zhss_by_character: dict[str, list[dict]] = {}
+    for entry in zhss_entries:
+        zhss_by_character.setdefault(entry['character'], []).append(entry)
     output.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     with output.open("w", encoding="utf-8", newline="\n") as target:
@@ -55,6 +60,15 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 "programming_semantics": {
                     "status": "active" if active else "unassigned",
                     "options": active,
+                },
+                "zhss": {
+                    "standard": "ZHSS",
+                    "version": "0.1.0",
+                    "status": ("ambiguous" if len(zhss_by_character.get(character, [])) > 1
+                               else "draft" if zhss_by_character.get(character) else "unassigned"),
+                    "options": zhss_by_character.get(character, []),
+                    "semantic_slot": f"ZHSS.CHAR.U+{ord(character):04X}",
+                    "requires_explicit_choice": len(zhss_by_character.get(character, [])) > 1,
                 },
                 "composition": {
                     "status": "unreviewed",
