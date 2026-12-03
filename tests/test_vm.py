@@ -40,13 +40,13 @@ class VirtualMachineTests(unittest.TestCase):
             ])
 
     def test_serialized_bytecode_runs_without_source(self):
-        source = '显示("字节码可移植")\\n'
+        source = '显示("字节码可移植")\n'
         with tempfile.TemporaryDirectory() as directory:
             artifact = Path(directory) / "program.zhbc.json"
             artifact.write_text(bytecode_json(source), encoding="utf-8")
             output = io.StringIO()
             run_bytecode_file(artifact, output)
-            self.assertEqual(output.getvalue(), "字节码可移植\\n")
+            self.assertEqual(output.getvalue(), "字节码可移植\n")
 
     def test_unsupported_bytecode_version(self):
         with tempfile.TemporaryDirectory() as directory:
