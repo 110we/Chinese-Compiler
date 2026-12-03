@@ -17,6 +17,26 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
             code.append(["PUSH_CONST", node.value])
         elif node.kind == "name":
             code.append(["LOAD_NAME", node.value])
+        elif node.kind == "logical_and":
+            expression(node.children[0])
+            branch = len(code)
+            code.append(["JUMP_IF_FALSE", -1])
+            expression(node.children[1])
+            finish = len(code)
+            code.append(["JUMP", -1])
+            code[branch][1] = len(code)
+            code.append(["PUSH_CONST", False])
+            code[finish][1] = len(code)
+        elif node.kind == "logical_or":
+            expression(node.children[0])
+            branch = len(code)
+            code.append(["JUMP_IF_FALSE", -1])
+            code.append(["PUSH_CONST", True])
+            finish = len(code)
+            code.append(["JUMP", -1])
+            code[branch][1] = len(code)
+            expression(node.children[1])
+            code[finish][1] = len(code)
         elif node.kind in {"negate", "logical_not"}:
             expression(node.children[0])
             code.append(["NEG" if node.kind == "negate" else "NOT"])
