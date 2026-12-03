@@ -11,12 +11,25 @@
 
 ## 快速开始
 
-需要 Python 3.10 或更高版本。
+需要 Python 3.10 或更高版本。当前运行环境仅依赖 Python 标准库。
+
+安装命令行入口：
 
 ```bash
-python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
-python build/hello.py
+python -m pip install .
+zhong 环境
+zhong 运行 examples/hello.zhong
+zhong 编译 examples/hello.zhong -o build/hello.py
 ```
+
+不安装也可直接运行：
+
+```bash
+python -m compiler.cli 环境
+python -m compiler.cli 运行 examples/hello.zhong
+```
+
+跨平台运行环境设计与支持边界见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)。当前 CI 覆盖 Windows、Linux、macOS；Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。
 
 解析整个汉字库并生成逐字 Unicode 分析记录：
 
