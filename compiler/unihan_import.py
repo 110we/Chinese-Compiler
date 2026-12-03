@@ -24,7 +24,7 @@ def _iter_lines(source: Path) -> Iterable[str]:
             for name in sorted(n for n in archive.namelist() if n.endswith(".txt") and "Unihan" in n):
                 with archive.open(name) as stream:
                     for raw in stream:
-                        yield raw.decode("utf-8").rstrip("\\r\\n")
+                        yield raw.decode("utf-8").rstrip("\r\n")
     else:
         yield from source.read_text(encoding="utf-8").splitlines()
 
@@ -36,7 +36,7 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        parts = line.split("\\t", 2)
+        parts = line.split("\t", 2)
         if len(parts) != 3:
             continue
         codepoint, prop, value = parts
@@ -56,7 +56,7 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
 def write_import_report(source: Path, output: Path) -> int:
     records = load_unihan(source)
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("w", encoding="utf-8", newline="\\n") as target:
+    with output.open("w", encoding="utf-8", newline="\n") as target:
         for codepoint in sorted(records):
-            target.write(json.dumps({"codepoint": codepoint, "properties": records[codepoint]}, ensure_ascii=False) + "\\n")
+            target.write(json.dumps({"codepoint": codepoint, "properties": records[codepoint]}, ensure_ascii=False) + "\n")
     return len(records)
