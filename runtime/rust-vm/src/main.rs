@@ -98,7 +98,7 @@ fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
     if let (VmValue::Integer(x),VmValue::Integer(y))=(&a,&b){
         if op=="SUB"{return x.checked_sub(*y).map(VmValue::Integer).ok_or_else(||fail("整数减法溢出"))}
         if op=="MUL"{return x.checked_mul(*y).map(VmValue::Integer).ok_or_else(||fail("整数乘法溢出"))}
-        if op=="MOD"{return x.checked_rem(*y).map(VmValue::Integer).ok_or_else(||fail(if *y==0{"取模除数不能为零"}else{"整数取模溢出"}))}
+        if op=="MOD"{if *y==0{return Err(fail("取模除数不能为零"))}let rem=x.checked_rem(*y).ok_or_else(||fail("整数取模溢出"))?;let adjusted=if rem!=0&&((rem<0)!=(*y<0)){rem.checked_add(*y).ok_or_else(||fail("整数取模溢出"))?}else{rem};return Ok(VmValue::Integer(adjusted))}
     }
     let (x,y)=match(a,b){
         (VmValue::Integer(x),VmValue::Integer(y))=>(x as f64,y as f64),
@@ -108,7 +108,8 @@ fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
         (x,y)=>return Err(fail(format!("{} 只支持数字：{} 与 {}",op,display(&x),display(&y))))
     };
     if (op=="DIV"||op=="MOD")&&y==0.0{return Err(fail(if op=="MOD"{"取模除数不能为零"}else{"除数不能为零"}))}
-    let r=match op{"SUB"=>x-y,"MUL"=>x*y,"DIV"=>x/y,"MOD"=>x%y,_=>return Err(fail("未知数值操作"))};
+    let raw=match op{"SUB"=>x-y,"MUL"=>x*y,"DIV"=>x/y,"MOD"=>x%y,_=>return Err(fail("未知数值操作"))};
+    let r=if op=="MOD"&&raw!=0.0&&((raw<0.0)!=(y<0.0)){raw+y}else{raw};
     if !r.is_finite(){return Err(fail("数值运算溢出"))}Ok(VmValue::Number(r))
 }
 fn compare(a:&VmValue,b:&VmValue,op:&str)->Result<bool,VmError>{
@@ -183,7 +184,7 @@ mod tests{
    assert_eq!(result.get("取反"),Some(&VmValue::Boolean(true)));
  }
  #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
- #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));assert_eq!(numeric(VmValue::Integer(17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(2));assert!(numeric(VmValue::Integer(1),VmValue::Integer(0),"MOD").is_err());}
+ #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));assert_eq!(numeric(VmValue::Integer(17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(2));assert_eq!(numeric(VmValue::Integer(-17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(3));assert!(numeric(VmValue::Integer(1),VmValue::Integer(0),"MOD").is_err());}
  #[test]fn function_call_returns_value(){
    let p=vec![row(vec![s("JUMP"),Value::from(5)]),row(vec![s("PUSH_CONST"),Value::from(7)]),row(vec![s("RETURN")]),row(vec![s("HALT")]),row(vec![s("HALT")]),row(vec![s("CALL"),Value::from(1),Value::Array(vec![])]),row(vec![s("STORE_NAME"),s("结果")]),row(vec![s("HALT")])];
    let result=execute(&p).unwrap();assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));
