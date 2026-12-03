@@ -6,7 +6,7 @@
 
 1. **汉字字符库**：`data/hanzi/hanzi.txt`，每行一个 Unicode 统一汉字。
 2. **字符解析**：编译器可逐字读取字符，提取码位、Unicode 名称和通用类别。
-3. **语言语法**：支持变量赋值、显示语句、字符串、数字、变量引用、四则运算、布尔比较、条件分支、循环、函数与返回值。
+3. **语言语法**：支持变量赋值、显示语句、字符串、数字、空值、变量引用、算术与逻辑运算、比较、条件分支、循环、函数与返回值。
 4. **统一字节码**：Python 前端生成平台无关的 ZHBC v1；Python VM 与 Rust VM 可执行同一格式。
 5. **双运行模式**：Rust VM 支持原生模式与 OCI 容器模式。
 6. **AST 身份系统（ZHAST）**：每个语法树节点具有可重复生成的路径 ID 和稳定节点类型 ID；类型检查结果随 AST 节点记录。
@@ -97,9 +97,9 @@ zhong-rs --container build/hello.zhbc.json
 
 ## AST 身份与静态类型检查
 
-每次解析都会为 AST 节点生成确定性的路径 ID（例如 `ZHAST_0001_0001`），并为节点类别分配稳定类型 ID（例如 `ZHAST.EXPR.ADD`）。路径 ID 对相同语法树结构可重复；修改前置语句可能改变后续路径 ID，因此它不是跨源代码版本的永久实体 ID。
+每次解析都会为 AST 节点生成确定性的路径 ID（例如 `ZHAST_0001_0001`），并为节点类别分配稳定类型 ID（例如 `ZHAST.EXPR.ADD`、`ZHAST.EXPR.NULL`）。路径 ID 对相同语法树结构可重复；修改前置语句可能改变后续路径 ID，因此它不是跨源代码版本的永久实体 ID。
 
-当前静态类型为 `number` 与 `string`：加法要求两侧同为数字或同为字符串；减、乘、除只接受数字。类型检查在 Python 源码生成和 ZHBC 生成前执行。规范见 [data/ast/zhast-spec.json](data/ast/zhast-spec.json)。
+当前基础静态类型包括 `number`、`string`、`boolean` 与 `null`。加法要求两侧同为数字或同为字符串；减、乘、除、取模和一元负号只接受数字；逻辑运算只接受布尔值；空值仅支持同类型相等/不等比较。运行时显示布尔值为 `真` / `假`，空值为 `空`，Python VM 与 Rust VM 使用一致的显示约定。类型检查在 Python 源码生成和 ZHBC 生成前执行。规范见 [data/ast/zhast-spec.json](data/ast/zhast-spec.json)。
 
 ## 开发测试
 
@@ -133,7 +133,7 @@ cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
 变量 n = 0
 循环 (n < 3) {
 显示(加一(n))
-变量 n = n + 1
+n = n + 1
 }
 若 (n == 3) {
 显示("完成")
