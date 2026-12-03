@@ -6,35 +6,43 @@ from __future__ import annotations
 
 import json
 import unicodedata
+import sys
 from pathlib import Path
 from typing import Iterator
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HANZI = ROOT / "data" / "hanzi" / "hanzi.txt"
 DEFAULT_REGISTRY = ROOT / "data" / "semantics" / "registry.json"
+INSTALLED_DATA = Path(sys.prefix) / "share" / "chinese-native-compiler"
 
 
 class CharacterRegistryError(ValueError):
     """字符库或语义定义不符合规范。"""
 
 
-def _read_registry(path: Path = DEFAULT_REGISTRY) -> dict:
+def _read_registry(path: Path | None = None) -> dict:
+    registry_path = path or DEFAULT_REGISTRY
+    if path is None and not registry_path.is_file():
+        registry_path = INSTALLED_DATA / "semantics" / "registry.json"
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise CharacterRegistryError(f"无法读取语义注册表：{exc}") from exc
+        raise CharacterRegistryError(f"无法读取语义注册表 {registry_path}：{exc}") from exc
     if not isinstance(value, dict):
         raise CharacterRegistryError("语义注册表根节点必须是对象")
     return value
 
 
-def iter_hanzi(path: Path = DEFAULT_HANZI) -> Iterator[str]:
+def iter_hanzi(path: Path | None = None) -> Iterator[str]:
+    corpus_path = path or DEFAULT_HANZI
+    if path is None and not corpus_path.is_file():
+        corpus_path = INSTALLED_DATA / "hanzi" / "hanzi.txt"
     previous = -1
     seen: set[str] = set()
     try:
-        source = path.open("r", encoding="utf-8")
+        source = corpus_path.open("r", encoding="utf-8")
     except OSError as exc:
-        raise CharacterRegistryError(f"无法读取汉字库 {path}：{exc}") from exc
+        raise CharacterRegistryError(f"无法读取汉字库 {corpus_path}：{exc}") from exc
     with source:
         for line_number, line in enumerate(source, 1):
             character = line.rstrip("\r\n")
@@ -66,7 +74,9 @@ def character_record(character: str, registry: dict) -> dict:
     active_meanings = [item for item in meanings if item.get("status") == "active"]
     codegen = None
     if len(active_meanings) == 1:
-        codegen = active_meanings[0].get("codegen")
+        candidate_codegen = active_meanings[0].get("codegen")
+        if isinstance(candidate_codegen, dict) and candidate_codegen.get("status") == "active":
+            codegen = candidate_codegen
     return {
         "character": character,
         "symbol_id": f"HZ_{ord(character):04X}",
