@@ -249,7 +249,7 @@ class Node:
     extra: dict | None = None
 
 AST_NODE_TYPE_IDS = {
-    "assign":"ZHAST.STMT.ASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
+    "assign":"ZHAST.STMT.ASSIGN","reassign":"ZHAST.STMT.REASSIGN","show":"ZHAST.STMT.SHOW","string":"ZHAST.EXPR.STRING",
     "number":"ZHAST.EXPR.NUMBER","boolean":"ZHAST.EXPR.BOOLEAN","name":"ZHAST.EXPR.NAME",
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
     "divide":"ZHAST.EXPR.DIVIDE","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
@@ -291,6 +291,10 @@ class Parser:
         self.take("LBRACE"); result=self.block("RBRACE"); self.take("RBRACE"); return result
     def statement(self):
         k=self.current().kind
+        if k == "IDENT" and self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].kind == "EQUAL":
+            name = self.take("IDENT").value
+            self.take("EQUAL")
+            return Node("reassign", name, [self.expression()])
         if k=="VAR":
             self.take("VAR"); name=self.take("IDENT").value; self.take("EQUAL"); return Node("assign",name,[self.expression()])
         if k=="SHOW":
@@ -410,6 +414,14 @@ def check_types(nodes):
         local=dict(env)
         for st in body:
             if st.kind=="assign": st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
+            elif st.kind=="reassign":
+                if st.value not in local: raise CompileError(f"不能重新赋值尚未定义的变量：{st.value}")
+                assigned_type = infer(st.children[0], local)
+                previous_type = local[st.value]
+                if previous_type != assigned_type and "any" not in {previous_type, assigned_type}:
+                    raise CompileError(f"变量 {st.value} 不能从 {previous_type} 改为 {assigned_type}")
+                st.inferred_type = previous_type if previous_type != "any" else assigned_type
+                local[st.value] = st.inferred_type
             elif st.kind=="show": st.inferred_type=infer(st.children[0],local)
             elif st.kind in {"if","while"}:
                 if infer(st.children[0],local) not in {"boolean","any"}: raise CompileError("条件表达式必须为布尔值")
@@ -442,7 +454,7 @@ def compile_source(source,registry=None):
     def emit(body,indent=0):
         pad="    "*indent
         for n in body:
-            if n.kind=="assign":
+            if n.kind in {"assign", "reassign"}:
                 if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效标识符：{n.value}")
                 output.append(pad+f"{n.value} = {py_expr(n.children[0])}")
             elif n.kind=="show": output.append(pad+f"print({py_expr(n.children[0])})")
