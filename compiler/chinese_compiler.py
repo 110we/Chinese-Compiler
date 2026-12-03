@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import keyword
 import sys
 import unicodedata
 from dataclasses import dataclass
@@ -207,19 +208,22 @@ def compile_source(source: str) -> str:
     for node in ast:
         if node.kind == "assign":
             name = str(node.value)
-            output.append(f"{name} = {py_expr((node.children or [])[0])}")
+            if not name.isidentifier() or keyword.iskeyword(name):
+                raise CompileError(f"不是有效的变量名称：{name}")
+            expr = (node.children or [])[0]
+            for used_name in walk_names(expr):
+                if used_name not in defined:
+                    raise CompileError(f"变量尚未定义：{used_name}")
+            output.append(f"{name} = {py_expr(expr)}")
             defined.add(name)
         elif node.kind == "show":
-            output.append(f"print({py_expr((node.children or [])[0])})")
+            expr = (node.children or [])[0]
+            for used_name in walk_names(expr):
+                if used_name not in defined:
+                    raise CompileError(f"变量尚未定义：{used_name}")
+            output.append(f"print({py_expr(expr)})")
         else:
             raise CompileError(f"未知语句节点：{node.kind}")
-    # 在编译期检查简单的未定义变量引用。
-    for node in ast:
-        expressions = node.children or []
-        for expr in expressions:
-            for name in walk_names(expr):
-                if name not in defined:
-                    raise CompileError(f"变量尚未定义：{name}")
     return "\n".join(output) + "\n"
 
 
