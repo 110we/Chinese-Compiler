@@ -296,7 +296,12 @@ class Parser:
         if token.kind == "IDENT":
             self.pos += 1
             return Node("name", token.value)
-        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字或变量")
+        if token.kind == "LPAREN":
+            self.take("LPAREN")
+            expression = self.expression()
+            self.take("RPAREN")
+            return expression
+        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字、变量或括号表达式")
 
 
 def py_expr(node: Node) -> str:
