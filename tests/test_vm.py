@@ -10,6 +10,19 @@ from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_fil
 
 
 class VirtualMachineTests(unittest.TestCase):
+    def test_logical_operators_short_circuit(self):
+        source = (
+            '函数 副作用() {\\n'
+            '显示("不应执行")\\n'
+            '返回 真\\n'
+            '}\\n'
+            '显示(假 且 副作用())\\n'
+            '显示(真 或 副作用())\\n'
+        )
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "False\\nTrue\\n")
+
     def test_variable_reassignment_executes_in_vm(self):
         output = io.StringIO()
         variables = run_source("变量 数 = 1\n数 = 数 + 1\n显示(数)\n", output)
