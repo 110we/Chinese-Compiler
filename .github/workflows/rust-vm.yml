@@ -30,6 +30,8 @@ jobs:
       - name: 构建隔离容器镜像
         run: docker build -f runtime/container/Dockerfile -t zhong-vm:local .
       - name: 容器模式执行
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
         run: |
           runtime/rust-vm/target/release/zhong-vm --container /tmp/hello.zhbc.json > /tmp/container.txt
           grep -Fx '你好，世界' /tmp/container.txt
