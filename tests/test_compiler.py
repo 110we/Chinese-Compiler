@@ -56,6 +56,32 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(definition["meaning_options"], [])
         self.assertEqual(definition["status"], "candidate")
 
+
+    def test_active_single_character_token_is_compiled(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["显"] = {
+            "status": "active",
+            "reading_options": [],
+            "meaning_options": [
+                {
+                    "id": "show_alias",
+                    "meaning": "输出表达式的值",
+                    "status": "active",
+                    "token": "SHOW",
+                }
+            ],
+            "selection_policy": "explicit",
+        }
+        result = compiler.compile_source('显("你好")', registry)
+        self.assertIn("print('你好')", result)
+
+    def test_combined_keyword_uses_longest_match(self):
+        tokens = compiler.tokenize('变量名称 = "甲"')
+        self.assertEqual(tokens[0].kind, "VAR")
+        self.assertEqual(tokens[0].value, "变量")
+        self.assertEqual(tokens[1].kind, "IDENT")
+        self.assertEqual(tokens[1].value, "名称")
+
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
         registry["single_characters"]["行"]["reading_options"].append(
