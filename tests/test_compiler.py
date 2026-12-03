@@ -27,6 +27,10 @@ class CompilerTests(unittest.TestCase):
         result = compiler.compile_source('显示(("甲" + "乙"))')
         self.assertIn("print('甲' + '乙')", result)
 
+    def test_python_backend_respects_arithmetic_precedence(self):
+        result = compiler.compile_source("显示(2 + 3 * 4)")
+        self.assertIn("print((2 + (3 * 4)))", result)
+
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
