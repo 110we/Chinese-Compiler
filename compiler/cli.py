@@ -73,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     profile_parser = commands.add_parser("语义库", aliases=["semantics"], help="为字库全部汉字建立语义档案")
     profile_commands = profile_parser.add_subparsers(dest="profile_command")
     profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
-    profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")\n    profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
+    profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
     args = parser.parse_args(argv)
 
     try:
