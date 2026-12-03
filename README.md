@@ -19,7 +19,8 @@
 python -m pip install .
 zhong 环境
 zhong 运行 examples/hello.zhong
-zhong 字节码 examples/hello.zhong -o build/hello.json
+zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
+zhong 运行字节码 build/hello.zhbc.json
 zhong 编译 examples/hello.zhong -o build/hello.py
 ```
 
