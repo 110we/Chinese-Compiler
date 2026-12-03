@@ -39,6 +39,23 @@ jobs:
         run: |
           zhong 字符库 生成 -o build/hanzi-manifest.jsonl
           python -c "import json; from pathlib import Path; p=Path('build/hanzi-manifest.jsonl'); rows=[json.loads(line) for line in p.open(encoding='utf-8')]; ids=[row['symbol_id'] for row in rows]; print(f'{len(rows)} characters; {len(set(ids))} unique symbol IDs'); assert len(rows)==101997 and len(set(ids))==101997; assert all(row['codepoint'].startswith('U+') for row in rows)"
+          zhong 编码库 生成 -o build/hzid-map.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          count = 0
+          ids = set()
+          with Path("build/hzid-map.jsonl").open(encoding="utf-8") as stream:
+              for line in stream:
+                  row = json.loads(line)
+                  count += 1
+                  ids.add(row["symbol_id"])
+                  assert row["standard"] == "HZID"
+                  assert row["symbol_id"] == "HZ_" + row["codepoint"][2:]
+          print(f"{count} HZID records; {len(ids)} unique IDs")
+          assert count == 101997 and len(ids) == 101997
+          PY
           zhong 语义库 建档 -o build/semantic-profiles.jsonl
           python - <<'PY'
           import json
@@ -57,9 +74,17 @@ jobs:
                   state = row["zhss"]["status"]
                   states[state] = states.get(state, 0) + 1
                   assert row["zhss"]["standard"] == "ZHSS"
+                  assert row["encoding"]["value"] == row["symbol_id"]
           print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
           assert count == 101997 and len(slots) == 101997
           PY
+      - name: 保存全量 HZID 编码库
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhong-hzid-map
+          path: build/hzid-map.jsonl
+          if-no-files-found: error
+          retention-days: 14
       - name: 保存全量语义档案
         uses: actions/upload-artifact@v4
         with:
