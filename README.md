@@ -9,6 +9,7 @@
 3. **语言语法**：首版支持变量赋值、显示语句、字符串、数字、变量引用和加法。
 4. **统一字节码**：Python 前端生成平台无关的 ZHBC v1；Python VM 与 Rust VM 可执行同一格式。
 5. **双运行模式**：Rust VM 支持原生模式与 OCI 容器模式。
+6. **逐字字符编译清单**：为 Unicode 18.0 字库中的 101,997 个汉字生成唯一内部编号、码点、读音/语义状态和代码生成绑定记录；未定义语义不会被伪造为可执行指令。
 
 ## 快速开始（Python 前端）
 
@@ -19,6 +20,18 @@ python -m pip install .
 zhong 环境
 zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
 ```
+
+## 逐字字符编译
+
+为字库中的每个汉字生成一条 JSONL 编译清单记录：
+
+```bash
+zhong 字符库 生成 -o build/hanzi-manifest.jsonl
+zhong 字符库 查询 行
+zhong 字符库 查询 龘
+```
+
+每个字符都有稳定编号（例如 `HZ_4E00`）和 Unicode 码点。多音字保留多个读音候选。字符身份编号不是机器指令；只有明确登记并审核的语义才会绑定 ZHBC opcode。详细规则见 [docs/逐字语义与字符编译.md](docs/逐字语义与字符编译.md)。
 
 ## 原生模式
 
