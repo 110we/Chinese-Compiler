@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,10 +38,10 @@ class EncodingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
-            corpus.write_text("一\\n中\\n𠀀\\n", encoding="utf-8")
+            corpus.write_text("一\n中\n𠀀\n", encoding="utf-8")
             output = root / "hzid.jsonl"
             count = build_encoding_manifest(output, corpus)
-            rows = [__import__("json").loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(count, 3)
             self.assertEqual([row["symbol_id"] for row in rows], ["HZ_4E00", "HZ_4E2D", "HZ_20000"])
 
