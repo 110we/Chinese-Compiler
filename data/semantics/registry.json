@@ -82,6 +82,20 @@
       "meaning": "布尔逻辑取反",
       "arity": "one_expression",
       "status": "active"
+    },
+    "且": {
+      "token": "AND",
+      "category": "operator",
+      "meaning": "布尔逻辑与，左侧为假时短路",
+      "arity": "two_boolean_expressions",
+      "status": "active"
+    },
+    "或": {
+      "token": "OR",
+      "category": "operator",
+      "meaning": "布尔逻辑或，左侧为真时短路",
+      "arity": "two_boolean_expressions",
+      "status": "active"
     }
   },
   "operators": {
