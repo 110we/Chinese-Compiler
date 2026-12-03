@@ -2,7 +2,8 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::process;
+use std::path::Path;
+use std::process::{self, Command};
 
 #[derive(Debug, Clone, PartialEq)]
 enum VmValue { String(String), Number(f64), Integer(i128) }
@@ -143,15 +144,49 @@ fn run_file(path: &str) -> Result<(), VmError> {
     Ok(())
 }
 
+fn run_container(path: &str) -> Result<(), VmError> {
+    let source = Path::new(path).canonicalize().map_err(|e| fail(format!("无法定位字节码文件：{}", e)))?;
+    if !source.is_file() { return Err(fail("字节码路径不是普通文件")); }
+    let engine = env::var("ZHONG_CONTAINER_ENGINE").unwrap_or_default();
+    let candidates: Vec<&str> = if engine.is_empty() { vec!["podman", "docker"] } else { vec![engine.as_str()] };
+    let mut selected = None;
+    for candidate in candidates {
+        if Command::new(candidate).arg("--version").output().map(|o| o.status.success()).unwrap_or(false) {
+            selected = Some(candidate.to_owned());
+            break;
+        }
+    }
+    let engine = selected.ok_or_else(|| fail("容器模式需要已安装并可用的 Podman 或 Docker；原生模式不需要容器引擎"))?;
+    let mount = format!("type=bind,src={},dst=/input/program.zhbc.json,readonly", source.display());
+    let status = Command::new(&engine)
+        .args(["run", "--rm", "--network", "none", "--read-only", "--cap-drop=ALL",
+               "--security-opt=no-new-privileges", "--memory=128m", "--cpus=1",
+               "--pids-limit=32", "--mount"])
+        .arg(mount)
+        .args(["zhong-vm:local", "/input/program.zhbc.json"])
+        .status()
+        .map_err(|e| fail(format!("无法启动容器引擎 {}：{}", engine, e)))?;
+    if !status.success() { return Err(fail(format!("容器执行失败，退出状态：{}", status))); }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 2 || args[1] == "--help" || args[1] == "-h" {
-        println!("中文编译器 Rust 原生虚拟机");
-        println!("用法：zhong-rs <ZHBC字节码文件>");
-        if args.len() == 2 { process::exit(0); }
-        process::exit(2);
+    if args.len() == 2 && (args[1] == "--help" || args[1] == "-h") {
+        println!("中文编译器 Rust 虚拟机\n用法：zhong-vm [--native|--container] <ZHBC文件>\n默认模式：native\n容器模式需要本机 Docker 或 Podman，以及 zhong-vm:local 镜像。");
+        process::exit(0);
     }
-    if let Err(error) = run_file(&args[1]) {
+    let (mode, path) = match args.as_slice() {
+        [_, path] => ("native", path.as_str()),
+        [_, flag, path] if flag == "--native" => ("native", path.as_str()),
+        [_, flag, path] if flag == "--container" => ("container", path.as_str()),
+        _ => {
+            eprintln!("用法：zhong-vm [--native|--container] <ZHBC文件>");
+            process::exit(2);
+        }
+    };
+    let result = if mode == "container" { run_container(path) } else { run_file(path) };
+    if let Err(error) = result {
         eprintln!("运行错误：{}", error.0);
         process::exit(1);
     }
