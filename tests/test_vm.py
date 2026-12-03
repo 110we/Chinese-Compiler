@@ -21,7 +21,7 @@ class VirtualMachineTests(unittest.TestCase):
         )
         output = io.StringIO()
         run_source(source, output)
-        self.assertEqual(output.getvalue(), "False\nTrue\n")
+        self.assertEqual(output.getvalue(), "假\n真\n")
 
     def test_variable_reassignment_executes_in_vm(self):
         output = io.StringIO()
@@ -32,7 +32,7 @@ class VirtualMachineTests(unittest.TestCase):
     def test_unary_operators_in_python_vm(self):
         output = io.StringIO()
         run_source("显示(-3)\n显示(非假)\n", output)
-        self.assertEqual(output.getvalue(), "-3\nTrue\n")
+        self.assertEqual(output.getvalue(), "-3\n真\n")
 
     def test_unary_opcodes_are_emitted(self):
         code = compile_bytecode("显示(-3)\n显示(非假)\n")
@@ -41,8 +41,8 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_null_literal_and_chinese_boolean_display(self):
         output = io.StringIO()
-        run_source("显示(空)\\n显示(真)\\n显示(假)\\n显示(空 == 空)\\n", output)
-        self.assertEqual(output.getvalue(), "空\\n真\\n假\\n真\\n")
+        run_source("显示(空)\n显示(真)\n显示(假)\n显示(空 == 空)\n", output)
+        self.assertEqual(output.getvalue(), "空\n真\n假\n真\n")
         code = compile_bytecode("显示(空)")
         self.assertIn(["PUSH_CONST", None], code)
 
@@ -163,7 +163,7 @@ class VirtualMachineTests(unittest.TestCase):
     def test_boolean_constant_is_supported(self):
         output = io.StringIO()
         VirtualMachine(output).execute([["PUSH_CONST", True], ["PRINT"], ["HALT"]])
-        self.assertEqual(output.getvalue(), "True\n")
+        self.assertEqual(output.getvalue(), "真\n")
 
     def test_rejects_non_finite_constant(self):
         self._assert_invalid_artifact([["PUSH_CONST", float("inf")], ["PRINT"], ["HALT"]])
