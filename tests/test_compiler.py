@@ -86,6 +86,18 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "非运算只支持布尔值"):
             compiler.compile_source("显示(非1)")
 
+    def test_variable_reassignment_is_supported(self):
+        generated = compiler.compile_source("变量 数 = 1\\n数 = 数 + 1\\n显示(数)")
+        self.assertIn("数 = (数 + 1)", generated)
+
+    def test_reassignment_requires_existing_variable(self):
+        with self.assertRaisesRegex(compiler.CompileError, "尚未定义的变量"):
+            compiler.compile_source("数 = 1")
+
+    def test_reassignment_preserves_static_type(self):
+        with self.assertRaisesRegex(compiler.CompileError, "不能从 number 改为 string"):
+            compiler.compile_source('变量 数 = 1\\n数 = "一"')
+
     def test_unknown_string_escape_is_rejected(self):
         with self.assertRaisesRegex(compiler.CompileError, "不支持的字符串转义"):
             compiler.compile_source('显示("甲' + chr(92) + 'q")')
