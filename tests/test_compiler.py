@@ -86,6 +86,16 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "非运算只支持布尔值"):
             compiler.compile_source("显示(非1)")
 
+    def test_logical_operators_compile_with_precedence(self):
+        generated = compiler.compile_source("显示(真 且 非 假)\\n显示(假 或 真)")
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("(True and (not False))", generated)
+        self.assertIn("(False or True)", generated)
+
+    def test_logical_operators_require_boolean_operands(self):
+        with self.assertRaisesRegex(compiler.CompileError, "逻辑与/或两侧必须为布尔值"):
+            compiler.compile_source("显示(真 且 1)")
+
     def test_variable_reassignment_is_supported(self):
         generated = compiler.compile_source("变量 数 = 1\n数 = 数 + 1\n显示(数)")
         self.assertIn("数 = (数 + 1)", generated)
