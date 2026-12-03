@@ -119,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
     profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
     profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    profile_build.add_argument("--词库", dest="lexicon_path", help="已导入的 CC-CEDICT JSONL 词库，用于建立逐字组合词索引")
     semantic_query = profile_commands.add_parser("查询", help="查询单字的 ZHSS 项目自定义编程语义")
     semantic_query.add_argument("character")
     semantic_query.add_argument("--选择", dest="choice", help="多义字语义 ID 或中文标签")
@@ -169,7 +170,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in {"语义库", "semantics"}:
             if args.profile_command == "建档":
-                count = build_semantic_profiles(Path(args.output), unihan_path=Path(args.unihan) if args.unihan else None)
+                count = build_semantic_profiles(
+                    Path(args.output),
+                    unihan_path=Path(args.unihan) if args.unihan else None,
+                    lexicon_path=Path(args.lexicon_path) if args.lexicon_path else None,
+                )
                 print(f"逐字语义档案生成完成：{count} 个汉字 -> {args.output}")
                 print("Unihan 字典释义与读音保留来源；它们不会自动成为编程语义或机器指令。")
                 return 0

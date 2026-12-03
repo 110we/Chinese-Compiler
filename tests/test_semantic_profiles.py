@@ -58,6 +58,23 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
 
+    def test_links_imported_words_back_to_each_character_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("中\\n国\\n行\\n", encoding="utf-8")
+            lexicon = root / "cedict.jsonl"
+            lexicon.write_text(
+                json.dumps({"simplified": "中国", "traditional": "中國"}, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, lexicon_path=lexicon)
+            profiles = {p["character"]: p for p in map(json.loads, output.read_text(encoding="utf-8").splitlines())}
+            self.assertEqual(profiles["中"]["composition"]["word_entries"], ["中国", "中國"])
+            self.assertEqual(profiles["国"]["composition"]["status"], "registered")
+            self.assertEqual(profiles["行"]["composition"]["status"], "unreviewed")
+
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

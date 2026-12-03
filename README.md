@@ -68,6 +68,7 @@ zhong 词库 导入 cedict_1_0_ts_utf-8_mdbg.txt -o build/cedict.jsonl
 zhong 词库 查询 行 --词库 build/cedict.jsonl
 zhong 词库 查询 行 --词库 build/cedict.jsonl --选择 xing2
 zhong 词库 分词 "你好中国" --词库 build/cedict.jsonl
+zhong 语义库 建档 --词库 build/cedict.jsonl -o build/semantic-profiles.jsonl
 ```
 
 分词采用最长词匹配；多音词保留全部候选，不能唯一确定时要求显式选择；词库未覆盖的字符仍原样保留，不会丢弃。CC-CEDICT 数据采用 CC BY-SA 4.0，派生词库需保留署名并遵守相同方式共享要求，详见 `data/semantics/CC-CEDICT-DATA-LICENSE.md`。

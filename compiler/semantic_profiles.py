@@ -13,11 +13,28 @@ PROFILE_VERSION = 1
 
 def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                             registry_path: Path | None = None,
-                            unihan_path: Path | None = None) -> int:
+                            unihan_path: Path | None = None,
+                            lexicon_path: Path | None = None) -> int:
     """生成全量 JSONL 档案；有来源的 Unihan 属性与编程语义严格分离。"""
     registry = _read_registry(registry_path)
     unihan = load_unihan(unihan_path) if unihan_path else {}
     zhss_entries = load_zhss_registry()['entries']
+    words_by_character: dict[str, set[str]] = {}
+    if lexicon_path:
+        if not lexicon_path.is_file():
+            raise ValueError(f"找不到中文词库：{lexicon_path}")
+        with lexicon_path.open("r", encoding="utf-8") as lexicon_stream:
+            for line_number, line in enumerate(lexicon_stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"词库第 {line_number} 行 JSON 无效：{exc}") from exc
+                words = {entry.get("simplified", ""), entry.get("traditional", "")} - {""}
+                for word in words:
+                    for character in word:
+                        words_by_character.setdefault(character, set()).add(word)
     zhss_by_character: dict[str, list[dict]] = {}
     for entry in zhss_entries:
         zhss_by_character.setdefault(entry['character'], []).append(entry)
@@ -77,8 +94,8 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "structure": {prop: properties[prop] for prop in sorted(STRUCTURE_PROPERTIES) if prop in properties},
                 },
                 "composition": {
-                    "status": "unreviewed",
-                    "word_entries": [],
+                    "status": "registered" if words_by_character.get(character) else "unreviewed",
+                    "word_entries": sorted(words_by_character.get(character, set())),
                     "matching": "longest_match",
                 },
                 "context_rules": [],
