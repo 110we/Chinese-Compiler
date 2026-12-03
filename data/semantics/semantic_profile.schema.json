@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "中文编译器逐字语义档案",
+  "type": "object",
+  "required": ["profile_version", "character", "symbol_id", "codepoint", "identity_status", "semantic_status", "pronunciation", "lexical_meanings", "programming_semantics", "composition", "context_rules", "codegen", "review"],
+  "properties": {
+    "profile_version": {"const": 1},
+    "character": {"type": "string", "minLength": 1, "maxLength": 2},
+    "symbol_id": {"type": "string", "pattern": "^HZ_[0-9A-F]{4,6}$"},
+    "codepoint": {"type": "string", "pattern": "^U\\+[0-9A-F]{4,6}$"},
+    "unicode_name": {"type": ["string", "null"]},
+    "identity_status": {"const": "registered"},
+    "semantic_status": {"enum": ["未定义", "candidate", "active", "deprecated"]},
+    "pronunciation": {"type": "object", "required": ["status", "options", "source"], "properties": {"status": {"enum": ["unreviewed", "registered_candidates", "reviewed"]}, "options": {"type": "array", "items": {"type": "object"}}, "source": {"type": ["string", "null"]}}, "additionalProperties": false},
+    "lexical_meanings": {"type": "object", "required": ["status", "options", "evidence"], "properties": {"status": {"enum": ["unreviewed", "registered", "reviewed"]}, "options": {"type": "array", "items": {"type": "object"}}, "evidence": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
+    "programming_semantics": {"type": "object", "required": ["status", "options"], "properties": {"status": {"enum": ["unassigned", "candidate", "active"]}, "options": {"type": "array", "items": {"type": "object"}}}, "additionalProperties": false},
+    "composition": {"type": "object", "required": ["status", "word_entries", "matching"], "properties": {"status": {"enum": ["unreviewed", "registered", "reviewed"]}, "word_entries": {"type": "array", "items": {"type": "string"}}, "matching": {"const": "longest_match"}}, "additionalProperties": false},
+    "context_rules": {"type": "array", "items": {"type": "object"}},
+    "codegen": {"type": ["object", "null"]},
+    "review": {"type": "object", "required": ["status", "requires_dictionary_evidence", "requires_semantic_approval"], "properties": {"status": {"enum": ["pending", "reviewed"]}, "requires_dictionary_evidence": {"type": "boolean"}, "requires_semantic_approval": {"type": "boolean"}}, "additionalProperties": false}
+  },
+  "additionalProperties": false
+}
