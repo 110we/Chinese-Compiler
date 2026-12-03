@@ -111,7 +111,25 @@ def is_identifier_continue(ch: str) -> bool:
 
 def tokenize(source: str, registry: dict | None = None) -> list[Token]:
     registry = registry or load_registry()
-    keyword_tokens = {word: definition["token"] for word, definition in registry["keywords"].items() if definition.get("status") == "active"}
+    keyword_tokens = {
+        word: definition["token"]
+        for word, definition in registry["keywords"].items()
+        if definition.get("status") == "active"
+    }
+    # 只有已激活且显式声明 token 的单字语义才进入词法关键字表。
+    for character, definition in registry.get("single_characters", {}).items():
+        if definition.get("status") != "active":
+            continue
+        active_meanings = [item for item in definition.get("meaning_options", []) if item.get("status") == "active"]
+        if len(active_meanings) == 1 and isinstance(active_meanings[0].get("token"), str):
+            keyword_tokens[character] = active_meanings[0]["token"]
+    # 组合词与单字采用最长匹配；未登记字符仍按普通标识符处理。
+    keyword_trie: dict = {}
+    for word, token_kind in keyword_tokens.items():
+        node = keyword_trie
+        for char in word:
+            node = node.setdefault(char, {})
+        node[""] = token_kind
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
     punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
@@ -166,12 +184,26 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             continue
         if is_han_or_identifier_start(ch):
             start, start_col = i, col
+            node = keyword_trie
+            cursor = i
+            best: tuple[int, str] | None = None
+            while cursor < len(source) and source[cursor] in node:
+                node = node[source[cursor]]
+                cursor += 1
+                if "" in node:
+                    best = (cursor, node[""])
+            if best is not None:
+                end, kind = best
+                value = source[i:end]
+                tokens.append(Token(kind, value, line, col))
+                col += end - i
+                i = end
+                continue
             while i < len(source) and is_identifier_continue(source[i]):
                 i += 1
                 col += 1
             value = source[start:i]
-            kind = keyword_tokens.get(value, "IDENT")
-            tokens.append(Token(kind, value, line, start_col))
+            tokens.append(Token("IDENT", value, line, start_col))
             continue
         if ch in punctuation:
             tokens.append(Token(punctuation[ch], ch, line, col))
