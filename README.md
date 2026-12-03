@@ -57,6 +57,21 @@ zhong 语义库 建档 --unihan data/external/Unihan.zip -o build/semantic-profi
 
 该命令为字库中的每个汉字输出一条档案。可选导入 Unicode Unihan 18.0.0 的英文释义、多语种读音、繁简/异体关系（`kTraditionalVariant`、`kSimplifiedVariant`、`kZVariant`、`kCompatibilityVariant`）以及部首笔画属性（`kRSUnicode`、`kTotalStrokes`、`kIICore`），并保留来源、版本和属性名。这些资料只描述字符知识，不会自动成为项目编程语义或机器指令。
 
+## 中文词库与多音多义处理
+
+项目支持导入 CC-CEDICT 社区词典，保留简体/繁体词形、拼音、全部英文义项、来源版本与许可证信息。词库独立于项目自定义编程语义：词典释义不会自动变成语言关键字或机器指令。
+
+先从 [MDBG / CC-CEDICT](https://www.mdbg.net/chinese/dictionary?lang=en&page=cc-cedict) 下载 UTF-8 文本文件并解压，再执行：
+
+```bash
+zhong 词库 导入 cedict_1_0_ts_utf-8_mdbg.txt -o build/cedict.jsonl
+zhong 词库 查询 行 --词库 build/cedict.jsonl
+zhong 词库 查询 行 --词库 build/cedict.jsonl --选择 xing2
+zhong 词库 分词 "你好中国" --词库 build/cedict.jsonl
+```
+
+分词采用最长词匹配；多音词保留全部候选，不能唯一确定时要求显式选择；词库未覆盖的字符仍原样保留，不会丢弃。CC-CEDICT 数据采用 CC BY-SA 4.0，派生词库需保留署名并遵守相同方式共享要求，详见 `data/semantics/CC-CEDICT-DATA-LICENSE.md`。
+
 ## 原生模式
 
 无需容器引擎，直接使用 Rust VM：

@@ -15,6 +15,7 @@ from .pronunciation import PronunciationError, pronunciation_options, select_pro
 from .semantic_profiles import build_semantic_profiles
 from .zhss import ZHSSRegistryError, list_zhss, query_zhss
 from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library, build_encoding_manifest
+from .cedict_import import LexiconError, import_cedict, lookup_word, segment_text, select_word_entry
 from .paths import resolve_data_file
 
 
@@ -123,9 +124,37 @@ def main(argv: list[str] | None = None) -> int:
     semantic_query.add_argument("--选择", dest="choice", help="多义字语义 ID 或中文标签")
     semantic_list = profile_commands.add_parser("列出", help="列出 ZHSS 语义条目")
     semantic_list.add_argument("--状态", dest="status", choices=["draft", "candidate", "reviewed", "active", "deprecated"])
+    lexicon_parser = commands.add_parser("词库", help="导入、查询和最长匹配分词中文词汇")
+    lexicon_commands = lexicon_parser.add_subparsers(dest="lexicon_command")
+    lexicon_import = lexicon_commands.add_parser("导入", help="导入 CC-CEDICT UTF-8 文本词库")
+    lexicon_import.add_argument("source")
+    lexicon_import.add_argument("-o", "--output", default="build/cedict.jsonl")
+    lexicon_lookup = lexicon_commands.add_parser("查询", help="查询词语的读音和义项候选")
+    lexicon_lookup.add_argument("word")
+    lexicon_lookup.add_argument("--词库", dest="lexicon_path", default="build/cedict.jsonl")
+    lexicon_lookup.add_argument("--选择", dest="choice")
+    lexicon_segment = lexicon_commands.add_parser("分词", help="按最长匹配分析文本，不丢弃未识别字符")
+    lexicon_segment.add_argument("text")
+    lexicon_segment.add_argument("--词库", dest="lexicon_path", default="build/cedict.jsonl")
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "词库":
+            if args.lexicon_command == "导入":
+                report = import_cedict(Path(args.source), Path(args.output))
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+                return 0
+            if args.lexicon_command == "查询":
+                result = lookup_word(args.word, Path(args.lexicon_path))
+                if args.choice:
+                    result = {"word": args.word, "selected": select_word_entry(args.word, args.choice, Path(args.lexicon_path))}
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0
+            if args.lexicon_command == "分词":
+                print(json.dumps(segment_text(args.text, Path(args.lexicon_path)), ensure_ascii=False, indent=2))
+                return 0
+            lexicon_parser.print_help()
+            return 0
         if args.command in {"环境", "env"}:
             return environment_report()
         if args.command in {"字符库", "hanzi"}:
@@ -211,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError, LexiconError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
