@@ -137,7 +137,7 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
         node[""] = token_kind
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
-    punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
+    punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH"}
     while i < len(source):
         ch = source[i]
         if ch in " \t\r":
@@ -275,13 +275,24 @@ class Parser:
         raise CompileError(f"{token.line}:{token.column}: 不认识的语句 {token.value!r}")
 
     def expression(self) -> Node:
-        parts = [self.term()]
-        while self.current().kind == "PLUS":
-            self.take("PLUS")
-            parts.append(self.term())
-        return parts[0] if len(parts) == 1 else Node("add", children=parts)
+        node = self.term()
+        while self.current().kind in {"PLUS", "MINUS"}:
+            operator = self.current().kind
+            self.pos += 1
+            right = self.term()
+            node = Node({"PLUS": "add", "MINUS": "subtract"}[operator], children=[node, right])
+        return node
 
     def term(self) -> Node:
+        node = self.factor()
+        while self.current().kind in {"STAR", "SLASH"}:
+            operator = self.current().kind
+            self.pos += 1
+            right = self.factor()
+            node = Node({"STAR": "multiply", "SLASH": "divide"}[operator], children=[node, right])
+        return node
+
+    def factor(self) -> Node:
         token = self.current()
         if token.kind == "STRING":
             self.pos += 1
@@ -311,8 +322,12 @@ def py_expr(node: Node) -> str:
         return repr(node.value)
     if node.kind == "name":
         return str(node.value)
-    if node.kind == "add":
-        return " + ".join(py_expr(child) for child in (node.children or []))
+    operators = {"add": "+", "subtract": "-", "multiply": "*", "divide": "/"}
+    if node.kind in operators:
+        children = node.children or []
+        if len(children) != 2:
+            raise CompileError(f"表达式节点结构错误：{node.kind}")
+        return f"({py_expr(children[0])} {operators[node.kind]} {py_expr(children[1])})"
     raise CompileError(f"无法生成表达式：{node.kind}")
 
 
