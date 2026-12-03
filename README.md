@@ -7,36 +7,40 @@
 1. **汉字字符库**：`data/hanzi/hanzi.txt`，每行一个 Unicode 统一汉字。
 2. **字符解析**：编译器可逐字读取字符，提取码位、Unicode 名称和通用类别。
 3. **语言语法**：首版支持变量赋值、显示语句、字符串、数字、变量引用和加法。
-4. **执行引擎**：Python 前端生成平台无关的 ZHBC v1 字节码；提供 Python VM 和 Rust 原生 VM 两种执行器。Rust VM 已开始移植，Android/Termux 设备验证仍待完成。
+4. **统一字节码**：Python 前端生成平台无关的 ZHBC v1；Python VM 与 Rust VM 可执行同一格式。
+5. **双运行模式**：Rust VM 支持原生模式与 OCI 容器模式。
 
-## Python 快速开始
+## 快速开始（Python 前端）
 
-需要 Python 3.10 或更高版本。当前前端仅依赖 Python 标准库。
+需要 Python 3.10 或更高版本。当前中文源码前端仍使用 Python 标准库。
 
 ```bash
 python -m pip install .
 zhong 环境
-zhong 运行 examples/hello.zhong
 zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
-zhong 运行字节码 build/hello.zhbc.json
-zhong 编译 examples/hello.zhong -o build/hello.py
 ```
 
-## Android / Termux（Rust 原生虚拟机）
+## 原生模式
 
-Termux 安装脚本和完整步骤见 [docs/Termux安卓运行.md](docs/Termux安卓运行.md)。
+无需容器引擎，直接使用 Rust VM：
 
 ```bash
-pkg install -y curl
-curl -L https://raw.githubusercontent.com/110we/Chinesecompiler/feature/rust-vm-termux/scripts/termux-install.sh -o termux-install.sh
-bash termux-install.sh
-source ~/.bashrc
-cd ~/Chinesecompiler
-zhong 字节码 examples/hello.zhong -o hello.zhbc.json
-zhong-rs hello.zhbc.json
+cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
+runtime/rust-vm/target/release/zhong-vm --native build/hello.zhbc.json
 ```
 
-Rust VM 原生执行 ZHBC 字节码，不需要 Python 参与执行；但目前中文源文件的词法/语法解析和字节码生成仍由 Python 前端完成。Termux 设备兼容性必须以实际设备测试为准。
+Termux 安装流程见 [docs/Termux安卓运行.md](docs/Termux安卓运行.md)。
+
+## 容器模式
+
+需要本机 Docker 或 Podman：
+
+```bash
+docker build -f runtime/container/Dockerfile -t zhong-vm:local .
+zhong-rs --container build/hello.zhbc.json
+```
+
+容器模式使用禁网、只读根文件系统、非 root 用户、移除 capabilities、no-new-privileges，以及内存/CPU/PID 限制。具体安全能力依赖宿主内核和 OCI 引擎，容器不等同于虚拟机。详细说明见 [docs/双模式运行架构.md](docs/双模式运行架构.md)。
 
 ## 开发测试
 
@@ -45,7 +49,7 @@ cargo test --manifest-path runtime/rust-vm/Cargo.toml
 cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
 ```
 
-跨平台运行环境设计见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)，字节码规范见 [docs/字节码与虚拟机.md](docs/字节码与虚拟机.md)。当前 CI 覆盖 Windows、Linux、macOS；Rust VM 另有独立 CI。Android、iOS、WebAssembly 与嵌入式平台仍需专门适配和设备验证。
+跨平台运行环境见 [docs/跨平台运行环境.md](docs/跨平台运行环境.md)，ZHBC 规范见 [docs/字节码与虚拟机.md](docs/字节码与虚拟机.md)。
 
 ## 示例
 
