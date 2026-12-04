@@ -180,6 +180,30 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "小数点后必须至少有一位数字"):
             compiler.tokenize("显示(1.)")
 
+    def test_unicode_decimal_digits_are_supported(self):
+        generated = compiler.compile_source("显示(１２３)")
+        self.assertIn("print(123)", generated)
+        generated_arabic = compiler.compile_source("显示(١٢٣)")
+        self.assertIn("print(123)", generated_arabic)
+
+    def test_non_decimal_numeric_characters_are_not_misparsed(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source("显示(²)")
+
+    def test_combining_mark_can_continue_identifier(self):
+        identifier = "e" + chr(0x0301)
+        generated = compiler.compile_source(f"变量 {identifier} = 7\\n显示({identifier})")
+        compile(generated, "<zhong>", "exec")
+
+    def test_python_reserved_constants_are_rejected_as_variable_names(self):
+        for name in ("True", "False", "None"):
+            with self.assertRaisesRegex(compiler.CompileError, "保留名称冲突"):
+                compiler.compile_source(f"变量 {name} = 1")
+
+    def test_python_keyword_is_rejected_as_variable_name(self):
+        with self.assertRaisesRegex(compiler.CompileError, "保留名称冲突"):
+            compiler.compile_source("变量 class = 1")
+
     def test_multiple_decimal_points_are_rejected(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(1..2)")

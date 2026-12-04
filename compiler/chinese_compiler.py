@@ -102,14 +102,20 @@ class Token:
 
 
 def is_han_or_identifier_start(ch: str) -> bool:
-    if ch == "_":
-        return True
-    category = unicodedata.category(ch)
-    return category.startswith("L")
+    # 采用 Python Unicode XID_Start 规则，允许汉字、字母和下划线。
+    return ch == "_" or ch.isidentifier()
 
 
 def is_identifier_continue(ch: str) -> bool:
-    return is_han_or_identifier_start(ch) or unicodedata.category(ch).startswith("N")
+    # 通过前缀字母判断 XID_Continue，兼容组合附加符号等合法续接字符。
+    return ("A" + ch).isidentifier()
+
+
+def validate_backend_identifier(name: str, label: str = "标识符") -> None:
+    if not isinstance(name, str) or not name.isidentifier():
+        raise CompileError(f"{label}无效：{name!r}")
+    if keyword.iskeyword(name) or name in {"True", "False", "None"}:
+        raise CompileError(f"{label}与 Python 后端保留名称冲突：{name}")
 
 
 def tokenize(source: str, registry: dict | None = None) -> list[Token]:
@@ -183,16 +189,16 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             col += 1
             tokens.append(Token("STRING", "".join(chars), start_line, start_col))
             continue
-        if ch.isdigit():
+        if ch.isdecimal():
             start, start_col = i, col
-            while i < len(source) and source[i].isdigit():
+            while i < len(source) and source[i].isdecimal():
                 i += 1
                 col += 1
             if i < len(source) and source[i] == ".":
                 i += 1
                 col += 1
                 fraction_start = i
-                while i < len(source) and source[i].isdigit():
+                while i < len(source) and source[i].isdecimal():
                     i += 1
                     col += 1
                 if fraction_start == i:
@@ -419,7 +425,10 @@ def check_types(nodes):
     if len(funcs)!=sum(n.kind=="function" for n in nodes): raise CompileError("函数名称重复")
     sig={}
     for name,fn in funcs.items():
+        validate_backend_identifier(name, "函数名")
         ps=[p.value for p in fn.extra.get("parameters",[])]
+        for parameter in ps:
+            validate_backend_identifier(parameter, "函数参数名")
         if len(ps)!=len(set(ps)): raise CompileError(f"函数 {name} 参数重复")
         body=fn.extra.get("body",[])
         if not body or body[-1].kind!="return": raise CompileError(f"函数 {name} 必须以“返回 表达式”结束")
@@ -485,8 +494,11 @@ def check_types(nodes):
     def block(body,env,in_fn=False,loop_depth=0):
         local=dict(env)
         for st in body:
-            if st.kind=="assign": st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
+            if st.kind=="assign":
+                validate_backend_identifier(str(st.value), "变量名")
+                st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
             elif st.kind=="index_assign":
+                validate_backend_identifier(str(st.value), "列表变量名")
                 if st.value not in local: raise CompileError(f"不能修改尚未定义的列表：{st.value}")
                 list_type=local[st.value]
                 if not list_type.startswith("list["): raise CompileError(f"变量 {st.value} 不是列表")
@@ -498,6 +510,7 @@ def check_types(nodes):
                     raise CompileError(f"列表元素类型不匹配：需要 {element_type}，得到 {value_type}")
                 st.inferred_type=list_type
             elif st.kind=="reassign":
+                validate_backend_identifier(str(st.value), "变量名")
                 if st.value not in local: raise CompileError(f"不能重新赋值尚未定义的变量：{st.value}")
                 assigned_type = infer(st.children[0], local)
                 previous_type = local[st.value]
