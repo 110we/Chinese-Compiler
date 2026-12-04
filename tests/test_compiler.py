@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 import unittest
@@ -334,6 +336,38 @@ class CompilerTests(unittest.TestCase):
             with self.subTest(registry=registry):
                 with self.assertRaises(compiler.CompileError):
                     compiler.load_registry_from_data(registry)
+
+
+    def run_compiled(self, source):
+        generated = compiler.compile_source(source)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            exec(compile(generated, "<zhong>", "exec"), {})
+        return output.getvalue()
+
+    def test_compiled_unicode_identifier_and_digits_execute(self):
+        self.assertEqual(
+            self.run_compiled("变量 数值 = １２３\\n显示(数值)"),
+            "123\\n",
+        )
+
+    def test_compiled_string_escapes_execute_as_expected(self):
+        self.assertEqual(
+            self.run_compiled('显示("第一行\\n第二行")'),
+            "第一行\\n第二行\\n",
+        )
+
+    def test_compiled_function_and_control_flow_execute(self):
+        source = (
+            "函数 加一(x) {\\n返回 x + 1\\n}\\n"
+            "变量 数 = 0\\n"
+            "循环 (数 < 3) {\\n显示(加一(数))\\n数 = 数 + 1\\n}"
+        )
+        self.assertEqual(self.run_compiled(source), "1\\n2\\n3\\n")
+
+    def test_compiled_nested_list_indexing_executes(self):
+        source = "变量 表 = [[1, 2], [3, 4]]\\n显示(表[1][0])"
+        self.assertEqual(self.run_compiled(source), "3\\n")
 
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
