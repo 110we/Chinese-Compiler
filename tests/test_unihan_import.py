@@ -8,6 +8,7 @@ from compiler.unihan_import import (
     UNIHAN_VERSION,
     load_unihan,
     normalize_structure,
+    load_usource_ids,
     write_import_report,
 )
 
@@ -93,6 +94,28 @@ class UnihanImportTests(unittest.TestCase):
         self.assertEqual(count, 2)
         self.assertIn('"codepoint": "U+4E00"', lines[0])
         self.assertIn('"codepoint": "U+884C"', lines[1])
+
+    def test_imports_uax45_ids_and_skips_unencoded_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "# fixture\nUTC-00001;ExtB;U+20094;4.3;;⿰木本;ABC2;;5;3\n"
+                "UTC-00002;NoAction;;12.8;;⿳丷人一;DYC;;;2\n",
+                encoding="utf-8",
+            )
+            records = load_usource_ids(source)
+            self.assertEqual(list(records), ["U+20094"])
+            item = records["U+20094"][0]
+            self.assertEqual(item["u_source_id"], "UTC-00001")
+            self.assertEqual(item["ids"], "⿰木本")
+            self.assertEqual(item["version"], "18.0.0")
+
+    def test_rejects_malformed_u_source_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text("UTC-00001;ExtB;U+20094\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_usource_ids(source)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
-from .unihan_import import load_unihan, normalize_structure, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
+from .unihan_import import load_unihan, load_usource_ids, normalize_structure, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
 from .zhss import load_zhss_registry
 
 PROFILE_VERSION = 1
@@ -14,10 +14,12 @@ PROFILE_VERSION = 1
 def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                             registry_path: Path | None = None,
                             unihan_path: Path | None = None,
-                            lexicon_path: Path | None = None) -> int:
+                            lexicon_path: Path | None = None,
+                            usource_path: Path | None = None) -> int:
     """生成全量 JSONL 档案；有来源的 Unihan 属性与编程语义严格分离。"""
     registry = _read_registry(registry_path)
     unihan = load_unihan(unihan_path) if unihan_path else {}
+    usource_ids = load_usource_ids(usource_path) if usource_path else {}
     zhss_entries = load_zhss_registry()['entries']
     words_by_character: dict[str, set[str]] = {}
     dictionary_entries_by_character: dict[str, dict[str, dict]] = {}
@@ -80,6 +82,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
         for character in iter_hanzi(hanzi_path):
             record = character_record(character, registry)
             properties = unihan.get(record["codepoint"], {})
+            ids_records = usource_ids.get(record["codepoint"], [])
             meanings = record["meaning_options"]
             active = [item for item in meanings if item.get("status") == "active"]
             imported_meanings = properties.get("kDefinition", [])
@@ -125,10 +128,11 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "requires_explicit_choice": len(zhss_by_character.get(character, [])) > 1,
                 },
                 "unicode_knowledge": {
-                    "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES) else "unreviewed",
+                    "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES) or ids_records else "unreviewed",
                     "variant_relations": {prop: properties[prop] for prop in sorted(VARIANT_PROPERTIES) if prop in properties},
                     "structure": {prop: properties[prop] for prop in sorted(STRUCTURE_PROPERTIES) if prop in properties},
                     "normalized_structure": normalize_structure(properties),
+                    "ideographic_description_sequences": ids_records,
                 },
                 "composition": {
                     "status": "registered" if words_by_character.get(character) else "unreviewed",

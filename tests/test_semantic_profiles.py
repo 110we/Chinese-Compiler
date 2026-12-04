@@ -116,6 +116,21 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["programming_semantics"]["options"], [])
             self.assertTrue(profile["review"]["requires_dictionary_evidence"])
 
+    def test_links_uax45_ids_to_encoded_character(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("𠂔\n", encoding="utf-8")
+            usource = root / "USourceData.txt"
+            usource.write_text("UTC-00005;ExtB;U+20094;4.3;;𠂔;ABC2;;5;3\n", encoding="utf-8")
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, usource_path=usource)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            ids = profile["unicode_knowledge"]["ideographic_description_sequences"]
+            self.assertEqual(ids[0]["ids"], "𠂔")
+            self.assertEqual(ids[0]["u_source_id"], "UTC-00005")
+            self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
+
 
 if __name__ == "__main__":
     unittest.main()

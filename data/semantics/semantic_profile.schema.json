@@ -333,6 +333,68 @@
             }
           },
           "additionalProperties": false
+        },
+        "ideographic_description_sequences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "u_source_id",
+              "status",
+              "codepoint",
+              "radical_strokes",
+              "ids",
+              "sources",
+              "comments",
+              "total_strokes",
+              "first_residual_stroke",
+              "source",
+              "version",
+              "source_url"
+            ],
+            "properties": {
+              "u_source_id": {
+                "type": "string",
+                "pattern": "^(UTC|UCI|UK)-[0-9]{5}$"
+              },
+              "status": {
+                "type": "string"
+              },
+              "codepoint": {
+                "type": "string",
+                "pattern": "^U\\+[0-9A-F]{4,6}$"
+              },
+              "radical_strokes": {
+                "type": "string"
+              },
+              "ids": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sources": {
+                "type": "string"
+              },
+              "comments": {
+                "type": "string"
+              },
+              "total_strokes": {
+                "type": "string"
+              },
+              "first_residual_stroke": {
+                "type": "string"
+              },
+              "source": {
+                "const": "Unicode U-source (UAX #45)"
+              },
+              "version": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
