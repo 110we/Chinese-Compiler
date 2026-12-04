@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{self, Command};
 
 #[derive(Debug, Clone, PartialEq)]
-enum VmValue { String(String), Number(f64), Integer(i128), Boolean(bool), Null }
+enum VmValue { String(String), Number(f64), Integer(i128), Boolean(bool), Null, List(Vec<VmValue>) }
 #[derive(Debug)]
 struct VmError(String);
 type Instruction = Vec<Value>;
@@ -20,6 +20,7 @@ fn valid_name(name: &str) -> bool {
 }
 fn parse_constant(v:&Value)->Result<VmValue,VmError>{
     if v.is_null(){return Ok(VmValue::Null)}
+    if let Some(items)=v.as_array(){return Ok(VmValue::List(items.iter().map(parse_constant).collect::<Result<Vec<_>,_>>()?))}
     if let Some(b)=v.as_bool(){return Ok(VmValue::Boolean(b))}
     if let Some(s)=v.as_str(){return Ok(VmValue::String(s.to_owned()))}
     let n=v.as_number().ok_or_else(||fail("PUSH_CONST 常量类型无效"))?;
@@ -37,14 +38,15 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let op=row[0].as_str().ok_or_else(||fail("操作码必须是字符串"))?;
         let args=&row[1..];
         let arity=match op{
-            "PUSH_CONST"|"LOAD_NAME"|"STORE_NAME"|"JUMP"|"JUMP_IF_FALSE"=>1,
+            "PUSH_CONST"|"LOAD_NAME"|"STORE_NAME"|"JUMP"|"JUMP_IF_FALSE"|"MAKE_LIST"=>1,
             "CALL"=>2,
-            "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"NEG"|"NOT"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
+            "GET_INDEX"|"SET_INDEX"|"ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"NEG"|"NOT"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
             _=>return Err(fail(format!("未知操作码：{}",op)))
         };
         if args.len()!=arity{return Err(fail(format!("{} 指令参数数量错误",op)))}
         match op{
             "PUSH_CONST"=>{parse_constant(&args[0])?;}
+            "MAKE_LIST"=>{args[0].as_u64().ok_or_else(||fail("MAKE_LIST 元素数量必须为非负整数"))?;}
             "LOAD_NAME"|"STORE_NAME"=>{let n=args[0].as_str().ok_or_else(||fail("变量名必须是字符串"))?;if !valid_name(n){return Err(fail("变量名无效"))}}
             "JUMP"|"JUMP_IF_FALSE"=>{let t=args[0].as_u64().ok_or_else(||fail("跳转目标必须是非负整数"))? as usize;if t>=code.len(){return Err(fail("跳转目标越界"))}}
             "CALL"=>{
@@ -66,6 +68,9 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
         let effect:i64=match op{
             "PUSH_CONST"|"LOAD_NAME"=>1,
+            "MAKE_LIST"=>1-args[0].as_u64().unwrap() as i64,
+            "GET_INDEX"=>-1,
+            "SET_INDEX"=>-2,
             "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
             "NEG"|"NOT"=>0,
             "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
@@ -85,7 +90,7 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
     if code.last().and_then(|r|r.first()).and_then(Value::as_str)!=Some("HALT"){return Err(fail("字节码必须以 HALT 结束"))}
     Ok(())
 }
-fn display(v:&VmValue)->String{match v{VmValue::String(s)=>s.clone(),VmValue::Integer(i)=>i.to_string(),VmValue::Number(n)=>if n.fract()==0.0{format!("{:.1}",n)}else{n.to_string()},VmValue::Boolean(b)=>if *b{"真".into()}else{"假".into()},VmValue::Null=>"空".into()}}
+fn display(v:&VmValue)->String{match v{VmValue::String(s)=>s.clone(),VmValue::Integer(i)=>i.to_string(),VmValue::Number(n)=>if n.fract()==0.0{format!("{:.1}",n)}else{n.to_string()},VmValue::Boolean(b)=>if *b{"真".into()}else{"假".into()},VmValue::Null=>"空".into(),VmValue::List(items)=>format!("[{}]",items.iter().map(display).collect::<Vec<_>>().join(", "))}}
 fn add(a:VmValue,b:VmValue)->Result<VmValue,VmError>{match(a,b){
     (VmValue::String(x),VmValue::String(y))=>Ok(VmValue::String(x+&y)),
     (VmValue::Integer(x),VmValue::Integer(y))=>x.checked_add(y).map(VmValue::Integer).ok_or_else(||fail("整数加法溢出")),
@@ -123,6 +128,9 @@ fn execute(code:&[Instruction])->Result<HashMap<String,VmValue>,VmError>{
         let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
         match op{
             "PUSH_CONST"=>stack.push(parse_constant(&args[0])?),
+            "MAKE_LIST"=>{let count=args[0].as_u64().unwrap() as usize;if count>stack.len(){return Err(fail("MAKE_LIST 栈下溢"))}let values=stack.split_off(stack.len()-count);stack.push(VmValue::List(values));}
+            "GET_INDEX"=>{let index=stack.pop().ok_or_else(||fail("GET_INDEX 栈下溢"))?;let target=stack.pop().ok_or_else(||fail("GET_INDEX 栈下溢"))?;match(target,index){(VmValue::List(items),VmValue::Integer(i))=>{let len=items.len() as i128;let adjusted=if i<0{len+i}else{i};if adjusted<0||adjusted>=len{return Err(fail("列表索引越界"))}stack.push(items[adjusted as usize].clone())},(VmValue::List(_),_)=>return Err(fail("列表索引必须为整数")),_=>return Err(fail("GET_INDEX 只支持列表"))}}
+            "SET_INDEX"=>{let value=stack.pop().ok_or_else(||fail("SET_INDEX 栈下溢"))?;let index=stack.pop().ok_or_else(||fail("SET_INDEX 栈下溢"))?;let mut target=stack.pop().ok_or_else(||fail("SET_INDEX 栈下溢"))?;match(&mut target,index){(VmValue::List(items),VmValue::Integer(i))=>{let len=items.len() as i128;let adjusted=if i<0{len+i}else{i};if adjusted<0||adjusted>=len{return Err(fail("列表索引越界"))}items[adjusted as usize]=value;},(VmValue::List(_),_)=>return Err(fail("列表索引必须为整数")),_=>return Err(fail("SET_INDEX 只支持列表"))}stack.push(target);}
             "LOAD_NAME"=>{let n=args[0].as_str().unwrap();let v=locals.get(n).or_else(||globals.get(n)).cloned().ok_or_else(||fail(format!("变量尚未定义：{}",n)))?;stack.push(v)}
             "STORE_NAME"=>{let v=stack.pop().ok_or_else(||fail("STORE_NAME 栈下溢"))?;let n=args[0].as_str().unwrap().to_owned();if frames.is_empty(){globals.insert(n,v);}else{locals.insert(n,v);}}
             "NEG"|"NOT"=>{let v=stack.pop().ok_or_else(||fail("一元运算栈下溢"))?;let result=match(op,v){("NEG",VmValue::Integer(x))=>VmValue::Integer(x.checked_neg().ok_or_else(||fail("整数取负溢出"))?),("NEG",VmValue::Number(x))=>{let n=-x;if !n.is_finite(){return Err(fail("负号运算溢出"))}VmValue::Number(n)},("NOT",VmValue::Boolean(x))=>VmValue::Boolean(!x),("NEG",_)=>return Err(fail("NEG 只支持数字")),("NOT",_)=>return Err(fail("NOT 只支持布尔值")),_=>return Err(fail("未知一元运算"))};stack.push(result)}
@@ -169,6 +177,31 @@ fn main(){
 mod tests{
  use super::*;
  fn row(v:Vec<Value>)->Instruction{v} fn s(x:&str)->Value{Value::String(x.into())}
+ #[test]fn list_make_get_set(){
+   let p=vec![
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("PUSH_CONST"),Value::from(2)]),
+     row(vec![s("MAKE_LIST"),Value::from(2)]),
+     row(vec![s("STORE_NAME"),s("数组")]),
+     row(vec![s("LOAD_NAME"),s("数组")]),
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("PUSH_CONST"),Value::from(7)]),
+     row(vec![s("SET_INDEX")]),
+     row(vec![s("STORE_NAME"),s("数组")]),
+     row(vec![s("LOAD_NAME"),s("数组")]),
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("GET_INDEX")]),
+     row(vec![s("STORE_NAME"),s("结果")]),
+     row(vec![s("HALT")])
+   ];
+   let result=execute(&p).unwrap();
+   assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));
+   assert_eq!(result.get("数组"),Some(&VmValue::List(vec![VmValue::Integer(1),VmValue::Integer(7)])));
+ }
+ #[test]fn list_index_out_of_range(){
+   let p=vec![row(vec![s("PUSH_CONST"),Value::from(1)]),row(vec![s("MAKE_LIST"),Value::from(1)]),row(vec![s("PUSH_CONST"),Value::from(3)]),row(vec![s("GET_INDEX")]),row(vec![s("PRINT")]),row(vec![s("HALT")])];
+   assert!(execute(&p).unwrap_err().0.contains("列表索引越界"));
+ }
  #[test]fn list_make_get_set(){
    let p=vec![
      row(vec![s("PUSH_CONST"),Value::from(1)]),
