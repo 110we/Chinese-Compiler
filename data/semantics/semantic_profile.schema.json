@@ -27,7 +27,7 @@
     "character": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 2
+      "maxLength": 1
     },
     "symbol_id": {
       "type": "string",
@@ -35,12 +35,26 @@
     },
     "encoding": {
       "type": "object",
-      "required": ["standard", "version", "value", "normalization"],
+      "required": [
+        "standard",
+        "version",
+        "value",
+        "normalization"
+      ],
       "properties": {
-        "standard": {"const": "HZID"},
-        "version": {"const": "1.0.0"},
-        "value": {"type": "string", "pattern": "^HZ_[0-9A-F]{4,6}$"},
-        "normalization": {"const": "none"}
+        "standard": {
+          "const": "HZID"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^HZ_[0-9A-F]{4,6}$"
+        },
+        "normalization": {
+          "const": "none"
+        }
       },
       "additionalProperties": false
     },
@@ -185,21 +199,34 @@
     },
     "unicode_knowledge": {
       "type": "object",
-      "required": ["status", "variant_relations", "structure"],
+      "required": [
+        "status",
+        "variant_relations",
+        "structure"
+      ],
       "properties": {
-        "status": {"enum": ["unreviewed", "registered"]},
+        "status": {
+          "enum": [
+            "unreviewed",
+            "registered"
+          ]
+        },
         "variant_relations": {
           "type": "object",
           "additionalProperties": {
             "type": "array",
-            "items": {"$ref": "#/$defs/unihanPropertyRecord"}
+            "items": {
+              "$ref": "#/$defs/unihanPropertyRecord"
+            }
           }
         },
         "structure": {
           "type": "object",
           "additionalProperties": {
             "type": "array",
-            "items": {"$ref": "#/$defs/unihanPropertyRecord"}
+            "items": {
+              "$ref": "#/$defs/unihanPropertyRecord"
+            }
           }
         }
       },
@@ -312,13 +339,29 @@
   "$defs": {
     "unihanPropertyRecord": {
       "type": "object",
-      "required": ["value", "source", "version", "source_url", "property"],
+      "required": [
+        "value",
+        "source",
+        "version",
+        "source_url",
+        "property"
+      ],
       "properties": {
-        "value": {"type": "string"},
-        "source": {"const": "Unicode Unihan"},
-        "version": {"type": "string"},
-        "source_url": {"type": "string"},
-        "property": {"type": "string"}
+        "value": {
+          "type": "string"
+        },
+        "source": {
+          "const": "Unicode Unihan"
+        },
+        "version": {
+          "type": "string"
+        },
+        "source_url": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        }
       },
       "additionalProperties": false
     }

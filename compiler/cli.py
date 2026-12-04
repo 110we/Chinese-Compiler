@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .chinese_compiler import CompileError, compile_source
 from .character_registry import CharacterRegistryError, build_manifest, inspect_character
+from .hanzi_library import HanziLibraryError, build_hanzi_library
 from .vm import VMError, bytecode_json, run_bytecode_file, run_source
 from .pronunciation import PronunciationError, pronunciation_options, select_pronunciation
 from .semantic_profiles import build_semantic_profiles
@@ -96,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
     manifest_parser.add_argument("-o", "--output", default="build/hanzi-manifest.jsonl")
     inspect_parser = character_commands.add_parser("查询", help="查看单个汉字的身份编号、读音与语义状态")
     inspect_parser.add_argument("character")
+    library_build = character_commands.add_parser("构建", help="一键构建身份编码、逐字档案和覆盖率报告")
+    library_build.add_argument("--输出目录", dest="output_dir", default="build/hanzi-library")
+    library_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    library_build.add_argument("--词库", dest="lexicon_path", help="已导入的 CC-CEDICT JSONL 词库")
+    library_build.add_argument("--预期数量", dest="expected_count", type=int, default=101997)
     encoding_parser = commands.add_parser("编码库", aliases=["encoding"], help="查询、解码和校验 HZID 汉字身份编码")
     encoding_commands = encoding_parser.add_subparsers(dest="encoding_command")
     encoding_manifest = encoding_commands.add_parser("生成", help="为汉字库全部字符生成 HZID JSONL 映射")
@@ -165,6 +171,15 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.character_command == "查询":
                 print(json.dumps(inspect_character(args.character), ensure_ascii=False, indent=2))
+                return 0
+            if args.character_command == "构建":
+                report = build_hanzi_library(
+                    Path(args.output_dir),
+                    unihan_path=Path(args.unihan) if args.unihan else None,
+                    lexicon_path=Path(args.lexicon_path) if args.lexicon_path else None,
+                    expected_count=args.expected_count,
+                )
+                print(json.dumps(report, ensure_ascii=False, indent=2))
                 return 0
             character_parser.print_help()
             return 0
@@ -245,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         parser.print_help()
         return 0
-    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError, LexiconError, ValueError) as exc:
+    except (OSError, UnicodeError, CompileError, VMError, CharacterRegistryError, PronunciationError, ZHSSRegistryError, EncodingError, LexiconError, HanziLibraryError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
