@@ -7,6 +7,7 @@ from compiler.unihan_import import (
     UNIHAN_SOURCE,
     UNIHAN_VERSION,
     load_unihan,
+    normalize_structure,
     write_import_report,
 )
 
@@ -22,7 +23,8 @@ class UnihanImportTests(unittest.TestCase):
                 "U+4E00\tkCantonese\tyat1\n"
                 "U+4E00\tkTraditionalVariant\tU+58F9\n"
                 "U+4E00\tkRSUnicode\t1.1\n"
-                "U+4E00\tkTotalStrokes\t1\n"
+                "U+4E00\tkTotalStrokes\t1 2\n"
+                "U+4E00\tkIICore\tG\n"
                 "U+4E00\tkIRG_GSource\tG0- yi\n"
                 "not-a-codepoint\tkDefinition\tignored\n"
                 "U+4E8C\tkDefinition\ttwo\n",
@@ -36,6 +38,21 @@ class UnihanImportTests(unittest.TestCase):
         self.assertEqual(item["value"], "one; a; an")
         self.assertEqual(item["version"], UNIHAN_VERSION)
         self.assertEqual(item["source_url"], UNIHAN_SOURCE)
+        structure = normalize_structure(records["U+4E00"])
+        self.assertEqual(structure["radical_strokes"][0]["radical_number"], 1)
+        self.assertEqual(structure["radical_strokes"][0]["residual_strokes"], 1)
+        self.assertEqual([x["count"] for x in structure["total_strokes"]], [1, 2])
+        self.assertEqual(structure["iicore"][0]["value"], "G")
+
+    def test_parses_radical_variants_and_multiple_readings(self):
+        properties = {"kRSUnicode":[{"value":"1'.2 85.3","source":"Unicode Unihan",
+            "version":UNIHAN_VERSION,"source_url":UNIHAN_SOURCE,"property":"kRSUnicode"}]}
+        parsed = normalize_structure(properties)["radical_strokes"]
+        self.assertEqual(parsed[0]["radical_number"], 1)
+        self.assertEqual(parsed[0]["variant_marker"], "'")
+        self.assertEqual(parsed[0]["residual_strokes"], 2)
+        self.assertEqual(parsed[1]["radical_number"], 85)
+        self.assertEqual(parsed[1]["residual_strokes"], 3)
 
     def test_reads_unihan_text_files_from_directory(self):
         with tempfile.TemporaryDirectory() as directory:

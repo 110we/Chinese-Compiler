@@ -57,6 +57,9 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
+            normalized = profile["unicode_knowledge"]["normalized_structure"]["radical_strokes"][0]
+            self.assertEqual(normalized["radical_number"], 1)
+            self.assertEqual(normalized["residual_strokes"], 1)
 
     def test_links_imported_words_back_to_each_character_profile(self):
         with tempfile.TemporaryDirectory() as directory:

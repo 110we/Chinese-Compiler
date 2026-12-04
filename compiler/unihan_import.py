@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Iterable
@@ -57,6 +58,39 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
             "property": prop,
         })
     return records
+
+
+def normalize_structure(properties: dict[str, list[dict[str, str]]]) -> dict[str, list[dict[str, object]]]:
+    """把 Unihan 原始结构属性解析为可查询字段，同时保留来源记录。"""
+    normalized: dict[str, list[dict[str, object]]] = {
+        "radical_strokes": [], "total_strokes": [], "iicore": [],
+    }
+    for record in properties.get("kRSUnicode", []):
+        for token in record["value"].split():
+            match = re.fullmatch(r"(\d+)(['’]*)(?:\.(\d+))?", token)
+            if not match:
+                continue
+            normalized["radical_strokes"].append({
+                "radical_number": int(match.group(1)),
+                "variant_marker": match.group(2) or None,
+                "residual_strokes": int(match.group(3)) if match.group(3) is not None else None,
+                "raw_value": token, "source": record["source"], "version": record["version"],
+                "source_url": record["source_url"], "property": record["property"],
+            })
+    for record in properties.get("kTotalStrokes", []):
+        for token in record["value"].split():
+            if token.isdecimal():
+                normalized["total_strokes"].append({
+                    "count": int(token), "raw_value": token, "source": record["source"],
+                    "version": record["version"], "source_url": record["source_url"],
+                    "property": record["property"],
+                })
+    for record in properties.get("kIICore", []):
+        normalized["iicore"].append({
+            "value": record["value"], "source": record["source"], "version": record["version"],
+            "source_url": record["source_url"], "property": record["property"],
+        })
+    return normalized
 
 
 def write_import_report(source: Path, output: Path) -> int:

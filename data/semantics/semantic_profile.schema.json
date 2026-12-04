@@ -228,6 +228,111 @@
               "$ref": "#/$defs/unihanPropertyRecord"
             }
           }
+        },
+        "normalized_structure": {
+          "type": "object",
+          "required": [
+            "radical_strokes",
+            "total_strokes",
+            "iicore"
+          ],
+          "properties": {
+            "radical_strokes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "radical_number",
+                  "variant_marker",
+                  "residual_strokes",
+                  "raw_value",
+                  "source",
+                  "version",
+                  "source_url",
+                  "property"
+                ],
+                "properties": {
+                  "radical_number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 214
+                  },
+                  "variant_marker": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "residual_strokes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "raw_value": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "const": "Unicode Unihan"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "property": {
+                    "const": "kRSUnicode"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "total_strokes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "count",
+                  "raw_value",
+                  "source",
+                  "version",
+                  "source_url",
+                  "property"
+                ],
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "raw_value": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "const": "Unicode Unihan"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "property": {
+                    "const": "kTotalStrokes"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "iicore": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/unihanPropertyRecord"
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
