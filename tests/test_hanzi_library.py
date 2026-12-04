@@ -47,6 +47,17 @@ class HanziLibraryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_hanzi_library(root / "out", hanzi_path=corpus, expected_count=3)
 
+    def test_reports_u_source_ids_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("𠂔\n一\n", encoding="utf-8")
+            usource = root / "USourceData.txt"
+            usource.write_text("UTC-00005;ExtB;U+20094;4.3;;𠂔;ABC2;;5;3\n", encoding="utf-8")
+            report = build_hanzi_library(root / "out", hanzi_path=corpus, usource_path=usource, expected_count=2)
+            self.assertEqual(report["coverage"]["characters_with_ideographic_description_sequences"], 1)
+            self.assertEqual(report["coverage"]["usource_source_characters_with_ids"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

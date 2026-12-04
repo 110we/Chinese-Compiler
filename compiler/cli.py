@@ -100,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     library_build = character_commands.add_parser("构建", help="一键构建身份编码、逐字档案和覆盖率报告")
     library_build.add_argument("--输出目录", dest="output_dir", default="build/hanzi-library")
     library_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    library_build.add_argument("--usource", help="Unicode U-source 18.0.0 Data45 文本文件")
     library_build.add_argument("--词库", dest="lexicon_path", help="已导入的 CC-CEDICT JSONL 词库")
     library_build.add_argument("--预期数量", dest="expected_count", type=int, default=101997)
     encoding_parser = commands.add_parser("编码库", aliases=["encoding"], help="查询、解码和校验 HZID 汉字身份编码")
@@ -125,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     profile_build = profile_commands.add_parser("建档", help="生成全量逐字语义档案 JSONL")
     profile_build.add_argument("-o", "--output", default="build/semantic-profiles.jsonl")
     profile_build.add_argument("--unihan", help="Unicode Unihan 18.0.0 ZIP 或解压目录")
+    profile_build.add_argument("--usource", help="Unicode U-source 18.0.0 Data45 文本文件")
     profile_build.add_argument("--词库", dest="lexicon_path", help="已导入的 CC-CEDICT JSONL 词库，用于建立逐字组合词索引")
     semantic_query = profile_commands.add_parser("查询", help="查询单字的 ZHSS 项目自定义编程语义")
     semantic_query.add_argument("character")
@@ -177,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
                     Path(args.output_dir),
                     unihan_path=Path(args.unihan) if args.unihan else None,
                     lexicon_path=Path(args.lexicon_path) if args.lexicon_path else None,
+                    usource_path=Path(args.usource) if args.usource else None,
                     expected_count=args.expected_count,
                 )
                 print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -189,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
                     Path(args.output),
                     unihan_path=Path(args.unihan) if args.unihan else None,
                     lexicon_path=Path(args.lexicon_path) if args.lexicon_path else None,
+                    usource_path=Path(args.usource) if args.usource else None,
                 )
                 print(f"逐字语义档案生成完成：{count} 个汉字 -> {args.output}")
                 print("Unihan 字典释义与读音保留来源；它们不会自动成为编程语义或机器指令。")

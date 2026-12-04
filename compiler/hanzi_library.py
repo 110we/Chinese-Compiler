@@ -10,7 +10,7 @@ from pathlib import Path
 from .character_registry import build_manifest
 from .encoding import build_encoding_manifest, validate_encoding_library
 from .semantic_profiles import build_semantic_profiles
-from .unihan_import import load_unihan
+from .unihan_import import load_unihan, load_usource_ids
 
 DEFAULT_CHARACTER_COUNT = 101997
 
@@ -29,6 +29,7 @@ def build_hanzi_library(
     *,
     unihan_path: Path | None = None,
     lexicon_path: Path | None = None,
+    usource_path: Path | None = None,
     hanzi_path: Path | None = None,
     registry_path: Path | None = None,
     expected_count: int | None = DEFAULT_CHARACTER_COUNT,
@@ -49,6 +50,7 @@ def build_hanzi_library(
         registry_path,
         unihan_path,
         lexicon_path,
+        usource_path,
     )
     if not (manifest_count == encoding_count == profile_count == encoding_report["count"]):
         raise HanziLibraryError(
@@ -62,6 +64,7 @@ def build_hanzi_library(
     lexical_coverage = 0
     dictionary_word_links = 0
     programming_semantics = 0
+    characters_with_ids = 0
     for line_number, line in enumerate(profiles_path.open("r", encoding="utf-8"), 1):
         try:
             profile = json.loads(line)
@@ -78,8 +81,11 @@ def build_hanzi_library(
             dictionary_word_links += 1
         if profile.get("programming_semantics", {}).get("status") == "active":
             programming_semantics += 1
+        if profile.get("unicode_knowledge", {}).get("ideographic_description_sequences"):
+            characters_with_ids += 1
 
     unihan_characters = len(load_unihan(unihan_path)) if unihan_path else 0
+    usource_characters = len(load_usource_ids(usource_path)) if usource_path else 0
     report = {
         "library": "Chinese Hanzi Data Library",
         "library_version": "1.0.0",
@@ -95,6 +101,8 @@ def build_hanzi_library(
             "characters_with_lexical_glosses": lexical_coverage,
             "characters_linked_to_dictionary_words": dictionary_word_links,
             "characters_with_active_programming_semantics": programming_semantics,
+            "characters_with_ideographic_description_sequences": characters_with_ids,
+            "usource_source_characters_with_ids": usource_characters,
             "semantic_statuses": semantic_statuses,
             "unihan_source_characters": unihan_characters,
             "lexicon_source": str(lexicon_path) if lexicon_path else None,
@@ -108,6 +116,10 @@ def build_hanzi_library(
             "unihan": {
                 "version": "18.0.0" if unihan_path else None,
                 "source": "https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip" if unihan_path else None,
+            },
+            "usource": {
+                "version": "18.0.0" if usource_path else None,
+                "source": "https://www.unicode.org/Public/18.0.0/ucd/USourceData.txt" if usource_path else None,
             },
             "lexicon": {
                 "name": "CC-CEDICT" if lexicon_path else None,
