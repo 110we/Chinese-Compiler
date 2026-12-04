@@ -204,10 +204,10 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_unicode_combining_identifier_executes_in_python_vm(self):
         identifier = "e" + chr(0x0301)
-        source = f"变量 {identifier} = 8\\n显示({identifier})\\n"
+        source = f"变量 {identifier} = 8\n显示({identifier})\n"
         output = io.StringIO()
         run_source(source, output)
-        self.assertEqual(output.getvalue(), "8\\n")
+        self.assertEqual(output.getvalue(), "8\n")
 
     def test_reusing_vm_starts_with_clean_execution_state(self):
         vm = VirtualMachine(io.StringIO())
@@ -222,14 +222,14 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_function_returns_from_both_conditional_paths_in_vm(self):
         source = (
-            "函数 取值(条件) {\\n"
-            "若 (条件) {\\n返回 1\\n} 否则 {\\n返回 2\\n}\\n"
-            "}\\n"
-            "显示(取值(真))\\n"
+            "函数 取值(条件) {\n"
+            "若 (条件) {\n返回 1\n} 否则 {\n返回 2\n}\n"
+            "}\n"
+            "显示(取值(真))\n"
         )
         output = io.StringIO()
         run_source(source, output)
-        self.assertEqual(output.getvalue(), "1\\n")
+        self.assertEqual(output.getvalue(), "1\n")
 
     def test_function_call_and_return(self):
         output = io.StringIO()

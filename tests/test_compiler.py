@@ -379,9 +379,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_branch_type_promotion_prevents_invalid_decimal_index(self):
         source = (
-            "变量 索引 = 0\\n"
-            "若 (真) {\\n索引 = 0.5\\n}\\n"
-            "变量 数组 = [10, 20]\\n"
+            "变量 索引 = 0\n"
+            "若 (真) {\n索引 = 0.5\n}\n"
+            "变量 数组 = [10, 20]\n"
             "显示(数组[索引])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -389,9 +389,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_loop_type_promotion_prevents_invalid_decimal_index(self):
         source = (
-            "变量 索引 = 0\\n"
-            "循环 (假) {\\n索引 = 0.5\\n}\\n"
-            "变量 数组 = [10, 20]\\n"
+            "变量 索引 = 0\n"
+            "循环 (假) {\n索引 = 0.5\n}\n"
+            "变量 数组 = [10, 20]\n"
             "显示(数组[索引])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -399,9 +399,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_list_reassignment_promotes_element_type(self):
         source = (
-            "变量 数组 = [10, 20]\\n"
-            "数组 = [1.5, 2.5]\\n"
-            "变量 另一组 = [30, 40]\\n"
+            "变量 数组 = [10, 20]\n"
+            "数组 = [1.5, 2.5]\n"
+            "变量 另一组 = [30, 40]\n"
             "显示(另一组[数组[0]])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -409,8 +409,8 @@ class CompilerTests(unittest.TestCase):
 
     def test_nested_list_literal_promotes_numeric_element_types(self):
         source = (
-            "变量 表 = [[1], [1.5]]\\n"
-            "变量 数组 = [10, 20]\\n"
+            "变量 表 = [[1], [1.5]]\n"
+            "变量 数组 = [10, 20]\n"
             "显示(数组[表[1][0]])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -418,9 +418,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_nested_list_element_type_promotes_recursively(self):
         source = (
-            "变量 表 = [[1, 2]]\\n"
-            "表[0] = [1.5, 2.5]\\n"
-            "变量 数组 = [10, 20]\\n"
+            "变量 表 = [[1, 2]]\n"
+            "表[0] = [1.5, 2.5]\n"
+            "变量 数组 = [10, 20]\n"
             "显示(数组[表[0][0]])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -428,9 +428,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_list_element_type_promotes_after_decimal_mutation(self):
         source = (
-            "变量 数组 = [10, 20]\\n"
-            "数组[0] = 1.5\\n"
-            "变量 另一组 = [30, 40]\\n"
+            "变量 数组 = [10, 20]\n"
+            "数组[0] = 1.5\n"
+            "变量 另一组 = [30, 40]\n"
             "显示(另一组[数组[0]])"
         )
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
@@ -467,12 +467,12 @@ class CompilerTests(unittest.TestCase):
 
     def test_function_allows_compatible_nested_numeric_list_returns(self):
         source = (
-            "函数 取值(条件) {\\n"
-            "若 (条件) {\\n返回 [1]\\n} 否则 {\\n返回 [2.5]\\n}\\n"
-            "}\\n"
+            "函数 取值(条件) {\n"
+            "若 (条件) {\n返回 [1]\n} 否则 {\n返回 [2.5]\n}\n"
+            "}\n"
             "显示(取值(真)[0])"
         )
-        self.assertEqual(self.run_compiled(source), "1\\n")
+        self.assertEqual(self.run_compiled(source), "1\n")
 
     def test_function_allows_compatible_numeric_return_types(self):
         source = (
