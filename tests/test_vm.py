@@ -99,6 +99,25 @@ class VirtualMachineTests(unittest.TestCase):
         run_source('变量 n = 0\n循环 (n < 3) {\n显示(n)\nn = n + 1\n}\n', output)
         self.assertEqual(output.getvalue(), "0\n1\n2\n")
 
+    def test_break_and_continue_in_while_loop(self):
+        source = (
+            "变量 i = 0\\n"
+            "变量 total = 0\\n"
+            "循环 (i < 5) {\\n"
+            "i = i + 1\\n"
+            "若 (i == 2) {\\n继续\\n}\\n"
+            "若 (i == 4) {\\n跳出\\n}\\n"
+            "total = total + i\\n"
+            "}\\n"
+            "显示(total)\\n"
+        )
+        output = io.StringIO()
+        result = run_source(source, output)
+        self.assertEqual(output.getvalue(), "4\\n")
+        self.assertEqual(result["total"], 4)
+        code = compile_bytecode("循环 (假) {\\n继续\\n}")
+        self.assertTrue(any(row[0] == "JUMP" for row in code))
+
     def test_function_call_and_return(self):
         output = io.StringIO()
         run_source('函数 加一(x) {\n返回 x + 1\n}\n显示(加一(41))\n', output)

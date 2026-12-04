@@ -35,6 +35,18 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(空 < 空)")
 
+    def test_loop_control_keywords_compile(self):
+        source = "循环 (假) {\\n继续\\n跳出\\n}"
+        generated = compiler.compile_source(source)
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("continue", generated)
+        self.assertIn("break", generated)
+
+    def test_loop_control_outside_loop_is_rejected(self):
+        for source in ("跳出", "继续"):
+            with self.assertRaises(compiler.CompileError):
+                compiler.compile_source(source)
+
     def test_undefined_variable(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(不存在)")
