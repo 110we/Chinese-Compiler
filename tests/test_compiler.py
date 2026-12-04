@@ -192,7 +192,7 @@ class CompilerTests(unittest.TestCase):
 
     def test_combining_mark_can_continue_identifier(self):
         identifier = "e" + chr(0x0301)
-        generated = compiler.compile_source(f"变量 {identifier} = 7\\n显示({identifier})")
+        generated = compiler.compile_source(f"变量 {identifier} = 7\n显示({identifier})")
         compile(generated, "<zhong>", "exec")
 
     def test_python_reserved_constants_are_rejected_as_variable_names(self):
