@@ -89,7 +89,7 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(first[0].node_type_id, "ZHAST.STMT.ASSIGN")
         self.assertEqual(first[0].children[0].node_type_id, "ZHAST.EXPR.ADD")
         compiler.check_types(first)
-        self.assertEqual(first[0].inferred_type, "number")
+        self.assertEqual(first[0].inferred_type, "integer")
         self.assertEqual(first[0].children[0].inferred_type, "integer")
 
     def test_modulo_expression_compiles_to_python(self):
@@ -171,7 +171,7 @@ class CompilerTests(unittest.TestCase):
             compiler.compile_source("数 = 1")
 
     def test_reassignment_preserves_static_type(self):
-        with self.assertRaisesRegex(compiler.CompileError, "不能从 number 改为 string"):
+        with self.assertRaisesRegex(compiler.CompileError, "不能从 integer 改为 string"):
             compiler.compile_source('变量 数 = 1\n数 = "一"')
 
     def test_unknown_string_escape_is_rejected(self):

@@ -169,9 +169,9 @@ class VirtualMachineTests(unittest.TestCase):
         with self.assertRaisesRegex(VMError, "列表索引越界"):
             run_source("变量 数组 = [1]\n显示(数组[2])\n", io.StringIO())
 
-    def test_list_index_must_be_integer_at_runtime(self):
-        with self.assertRaisesRegex(VMError, "列表索引必须为整数"):
-            run_source("变量 数组 = [1]\n显示(数组[0.5])\n", io.StringIO())
+    def test_list_index_must_be_integer_at_compile_time(self):
+        with self.assertRaisesRegex(CompileError, "列表索引必须为整数"):
+            run_source("变量 数组 = [1]\\n显示(数组[0.5])\\n", io.StringIO())
 
     def test_list_assignment_type_mismatch_is_rejected(self):
         with self.assertRaises(CompileError):
