@@ -493,7 +493,10 @@ def check_types(nodes):
         sig[name]={"params":ps,"return":"any"}
     def infer(n,env):
         if n.kind=="string": typ="string"
-        elif n.kind=="number": typ="decimal" if isinstance(n.value,float) else "integer"
+        elif n.kind=="number":
+            if type(n.value) is int and n.value > (1 << 127) - 1:
+                raise CompileError("整数常量超出 Rust VM 的 i128 范围")
+            typ="decimal" if isinstance(n.value,float) else "integer"
         elif n.kind=="boolean": typ="boolean"
         elif n.kind=="null": typ="null"
         elif n.kind=="list":

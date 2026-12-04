@@ -270,6 +270,26 @@ class VirtualMachineTests(unittest.TestCase):
         with self.assertRaises(VMError):
             VirtualMachine(io.StringIO()).execute([["PRINT"], ["HALT"]])
 
+    def test_integer_constant_outside_i128_is_rejected(self):
+        with self.assertRaisesRegex(VMError, "i128"):
+            VirtualMachine(io.StringIO()).execute([
+                ["PUSH_CONST", 1 << 127], ["PRINT"], ["HALT"]
+            ])
+
+    def test_integer_arithmetic_overflow_matches_rust_vm(self):
+        with self.assertRaisesRegex(VMError, "溢出"):
+            VirtualMachine(io.StringIO()).execute([
+                ["PUSH_CONST", (1 << 127) - 1],
+                ["PUSH_CONST", 1],
+                ["ADD"], ["PRINT"], ["HALT"]
+            ])
+
+    def test_minimum_i128_negation_overflow_matches_rust_vm(self):
+        with self.assertRaisesRegex(VMError, "取负溢出"):
+            VirtualMachine(io.StringIO()).execute([
+                ["PUSH_CONST", -(1 << 127)], ["NEG"], ["PRINT"], ["HALT"]
+            ])
+
     def test_invalid_addition(self):
         with self.assertRaises(VMError):
             VirtualMachine(io.StringIO()).execute([

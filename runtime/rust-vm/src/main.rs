@@ -27,8 +27,11 @@ fn parse_constant(v:&Value)->Result<VmValue,VmError>{
     if let Some(b)=v.as_bool(){return Ok(VmValue::Boolean(b))}
     if let Some(s)=v.as_str(){return Ok(VmValue::String(s.to_owned()))}
     let n=v.as_number().ok_or_else(||fail("PUSH_CONST 常量类型无效"))?;
-    if let Some(i)=n.as_i64(){return Ok(VmValue::Integer(i as i128))}
-    if let Some(i)=n.as_u64(){return Ok(VmValue::Integer(i as i128))}
+    let raw=n.to_string();
+    if !raw.contains('.') && !raw.contains('e') && !raw.contains('E') {
+        return raw.parse::<i128>().map(VmValue::Integer)
+            .map_err(|_|fail("整数常量超出 i128 范围"));
+    }
     let f=n.as_f64().ok_or_else(||fail("无效数字常量"))?;
     if !f.is_finite(){return Err(fail("不允许非有限浮点数"))}
     Ok(VmValue::Number(f))
@@ -321,6 +324,23 @@ mod tests{
    assert!(valid_name("_内部2"));
    assert!(!valid_name("2变量"));
    assert!(!valid_name("e-变量"));
+ }
+ #[test]fn parses_integer_constants_through_i128_range(){
+   let value:Value=serde_json::from_str("18446744073709551616").unwrap();
+   assert_eq!(parse_constant(&value).unwrap(),VmValue::Integer(18446744073709551616i128));
+   let too_large:Value=serde_json::from_str("170141183460469231731687303715884105728").unwrap();
+   assert!(parse_constant(&too_large).unwrap_err().0.contains("i128"));
+ }
+ #[test]fn integer_addition_overflow_is_rejected(){
+   assert!(add(VmValue::Integer(i128::MAX),VmValue::Integer(1)).unwrap_err().0.contains("溢出"));
+ }
+ #[test]fn minimum_integer_negation_overflow_is_rejected(){
+   let minimum:Value=serde_json::from_str("-170141183460469231731687303715884105728").unwrap();
+   let program=vec![
+     row(vec![s("PUSH_CONST"),minimum]),
+     row(vec![s("NEG")]),row(vec![s("PRINT")]),row(vec![s("HALT")])
+   ];
+   assert!(execute(&program).unwrap_err().0.contains("取负溢出"));
  }
  #[test]fn compound_push_constants_are_rejected(){
    let value=Value::Array(vec![Value::from(1)]);

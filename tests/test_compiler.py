@@ -436,6 +436,11 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
             compiler.compile_source(source)
 
+    def test_integer_literal_outside_i128_is_rejected(self):
+        source = "变量 数 = 170141183460469231731687303715884105728"
+        with self.assertRaisesRegex(compiler.CompileError, "i128"):
+            compiler.compile_source(source)
+
     def test_decimal_list_index_is_rejected_statically(self):
         for source in (
             "变量 数组 = [1, 2]\n显示(数组[1.5])",

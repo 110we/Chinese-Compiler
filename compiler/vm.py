@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import TextIO
 from .bytecode import compile_bytecode
 
+MIN_I128 = -(1 << 127)
+MAX_I128 = (1 << 127) - 1
+
+
 class VMError(Exception):
     """字节码执行错误。"""
 
@@ -84,6 +88,8 @@ class VirtualMachine:
                 value=self._pop(op)
                 if op=="NEG":
                     if isinstance(value,bool) or not isinstance(value,(int,float)): raise VMError("NEG 只支持数字")
+                    if type(value) is int and value == MIN_I128:
+                        raise VMError("整数取负溢出")
                     result=-value
                     if isinstance(result,float) and not math.isfinite(result): raise VMError("NEG 运算结果不是有限数")
                     self.stack.append(result)
@@ -113,7 +119,12 @@ class VirtualMachine:
                     else:
                         if right==0: raise VMError("取模除数不能为零")
                         result=left%right
-                if isinstance(result,float) and not math.isfinite(result): raise VMError(f"{op} 运算结果不是有限数")
+                if isinstance(result, float) and not math.isfinite(result):
+                    raise VMError(f"{op} 运算结果不是有限数")
+                if type(result) is int and not MIN_I128 <= result <= MAX_I128:
+                    raise VMError(f"{op} 整数运算溢出")
+                if op == "MOD" and type(left) is int and type(right) is int and left == MIN_I128 and right == -1:
+                    raise VMError("整数取模溢出")
                 self.stack.append(result)
             elif op in {"EQ","NE","LT","LE","GT","GE"}:
                 right,left=self._pop(op),self._pop(op)
@@ -170,6 +181,8 @@ def _validate_instructions(instructions: object) -> None:
         if op=="PUSH_CONST":
             v=args[0]
             if v is not None and type(v) not in {str,int,float,bool}: raise VMError("PUSH_CONST 常量类型无效")
+            if type(v) is int and not MIN_I128 <= v <= MAX_I128:
+                raise VMError("PUSH_CONST 整数超出 i128 范围")
             if isinstance(v,float) and not math.isfinite(v): raise VMError("PUSH_CONST 不允许非有限浮点数")
         if op in {"LOAD_NAME","STORE_NAME"} and (not isinstance(args[0],str) or not args[0].isidentifier()):
             raise VMError(f"{op} 的变量名无效")
