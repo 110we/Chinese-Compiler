@@ -255,7 +255,7 @@ AST_NODE_TYPE_IDS = {
     "divide":"ZHAST.EXPR.DIVIDE","modulo":"ZHAST.EXPR.MODULO","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
     "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
-    "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
+    "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","break":"ZHAST.STMT.BREAK","continue":"ZHAST.STMT.CONTINUE","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
 }
 
 def assign_node_ids(nodes):
@@ -316,6 +316,8 @@ class Parser:
                     self.take("COMMA")
             self.take("RPAREN"); return Node("function",name,extra={"parameters":params,"body":self.braced()})
         if k=="RETURN": self.take("RETURN"); return Node("return",children=[self.expression()])
+        if k=="BREAK": self.take("BREAK"); return Node("break")
+        if k=="CONTINUE": self.take("CONTINUE"); return Node("continue")
         t=self.current(); raise CompileError(f"{t.line}:{t.column}: 不认识的语句 {t.value!r}")
     def expression(self):
         return self.logical_or()
@@ -434,7 +436,7 @@ def check_types(nodes):
             typ="boolean"
         else: raise CompileError(f"无法推导节点类型：{n.kind}")
         n.inferred_type=typ; return typ
-    def block(body,env,in_fn=False):
+    def block(body,env,in_fn=False,loop_depth=0):
         local=dict(env)
         for st in body:
             if st.kind=="assign": st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
@@ -449,13 +451,21 @@ def check_types(nodes):
             elif st.kind=="show": st.inferred_type=infer(st.children[0],local)
             elif st.kind in {"if","while"}:
                 if infer(st.children[0],local) not in {"boolean","any"}: raise CompileError("条件表达式必须为布尔值")
-                block(st.extra.get("body",[]),local,in_fn); block(st.extra.get("else_body",[]),local,in_fn)
+                if st.kind=="while":
+                    block(st.extra.get("body",[]),local,in_fn,loop_depth+1)
+                else:
+                    block(st.extra.get("body",[]),local,in_fn,loop_depth)
+                block(st.extra.get("else_body",[]),local,in_fn,loop_depth)
             elif st.kind=="return":
                 if not in_fn: raise CompileError("返回只能出现在函数内")
                 st.inferred_type=infer(st.children[0],local)
+            elif st.kind in {"break","continue"}:
+                if loop_depth <= 0:
+                    action = "跳出" if st.kind == "break" else "继续"
+                    raise CompileError(f"{action}只能出现在循环内部")
             elif st.kind=="function": raise CompileError("函数定义只能出现在顶层")
     for name,fn in funcs.items():
-        block(fn.extra["body"],{p:"any" for p in sig[name]["params"]},True)
+        block(fn.extra["body"],{p:"any" for p in sig[name]["params"]},True,0)
         sig[name]["return"]=fn.extra["body"][-1].inferred_type or "any"; fn.inferred_type=sig[name]["return"]
     block([n for n in nodes if n.kind!="function"],{})
     return {}
@@ -490,6 +500,8 @@ def compile_source(source,registry=None):
                 if n.extra.get("else_body"): output.append(pad+"else:"); emit(n.extra["else_body"],indent+1)
             elif n.kind=="while":
                 output.append(pad+f"while {py_expr(n.children[0])}:"); emit(n.extra.get("body",[]) or [Node("pass")],indent+1)
+            elif n.kind=="break": output.append(pad+"break")
+            elif n.kind=="continue": output.append(pad+"continue")
             elif n.kind=="function":
                 if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效函数名：{n.value}")
                 params=[p.value for p in n.extra.get("parameters",[])]

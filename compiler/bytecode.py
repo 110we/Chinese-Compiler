@@ -11,6 +11,7 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
     code: list[list[object]] = [["JUMP", -1]]
     function_targets: dict[str,int] = {}
     pending_calls: list[tuple[int,str]] = []
+    loop_stack: list[dict[str, object]] = []
 
     def expression(node: Node) -> None:
         if node.kind in {"string","number","boolean","null"}:
@@ -73,8 +74,20 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
             elif node.kind == "while":
                 start=len(code); expression(node.children[0])
                 exit_jump=len(code); code.append(["JUMP_IF_FALSE",-1])
+                loop_context={"continue_target":start,"break_jumps":[]}
+                loop_stack.append(loop_context)
                 statements(node.extra.get("body",[]))
+                loop_stack.pop()
                 code.append(["JUMP",start]); code[exit_jump][1]=len(code)
+                for jump_index in loop_context["break_jumps"]:
+                    code[jump_index][1]=len(code)
+            elif node.kind == "break":
+                if not loop_stack: raise CompileError("跳出只能出现在循环内部")
+                loop_stack[-1]["break_jumps"].append(len(code))
+                code.append(["JUMP",-1])
+            elif node.kind == "continue":
+                if not loop_stack: raise CompileError("继续只能出现在循环内部")
+                code.append(["JUMP",loop_stack[-1]["continue_target"]])
             elif node.kind == "return":
                 expression(node.children[0]); code.append(["RETURN"])
             elif node.kind == "function":

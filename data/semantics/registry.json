@@ -103,6 +103,20 @@
       "meaning": "空值",
       "arity": "none",
       "status": "active"
+    },
+    "跳出": {
+      "token": "BREAK",
+      "category": "control",
+      "meaning": "立即结束当前最内层循环",
+      "arity": "none",
+      "status": "active"
+    },
+    "继续": {
+      "token": "CONTINUE",
+      "category": "control",
+      "meaning": "跳过本轮循环剩余语句并进入下一轮",
+      "arity": "none",
+      "status": "active"
     }
   },
   "operators": {
