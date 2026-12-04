@@ -55,7 +55,7 @@ zhong 语义库 建档 -o build/semantic-profiles.jsonl
 zhong 语义库 建档 --unihan data/external/Unihan.zip -o build/semantic-profiles.jsonl
 ```
 
-该命令为字库中的每个汉字输出一条档案。可选导入 Unicode Unihan 18.0.0 的英文释义、多语种读音、繁简/异体关系（`kTraditionalVariant`、`kSimplifiedVariant`、`kZVariant`、`kCompatibilityVariant`）以及部首笔画属性（`kRSUnicode`、`kTotalStrokes`、`kIICore`），并保留来源、版本和属性名。这些资料只描述字符知识，不会自动成为项目编程语义或机器指令。
+该命令为字库中的每个汉字输出一条档案。可选导入 Unicode Unihan 18.0.0 的英文释义、多语种读音、繁简/异体关系（`kTraditionalVariant`、`kSimplifiedVariant`、`kZVariant`、`kCompatibilityVariant`）以及部首笔画属性（`kRSUnicode`、`kTotalStrokes`、`kIICore`），并保留来源、版本和属性名。额外支持仓颉码、四角号码、注音/声符、频率、教育等级、拼音频率及数字用法参考字段。这些资料只描述字符知识，不会自动成为项目编程语义或机器指令。
 
 ## 中文词库与多音多义处理
 

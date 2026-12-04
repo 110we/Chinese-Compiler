@@ -10,6 +10,7 @@ from compiler.unihan_import import (
     normalize_structure,
     load_usource_ids,
     normalize_variant_relations,
+    normalize_reference_data,
     write_import_report,
 )
 
@@ -27,6 +28,11 @@ class UnihanImportTests(unittest.TestCase):
                 "U+4E00\tkRSUnicode\t1.1\n"
                 "U+4E00\tkTotalStrokes\t1 2\n"
                 "U+4E00\tkIICore\tG\n"
+                "U+4E00\tkCangjie\t一弓人\n"
+                "U+4E00\tkFourCornerCode\t1000.0\n"
+                "U+4E00\tkFrequency\t1\n"
+                "U+4E00\tkGradeLevel\t1\n"
+                "U+4E00\tkPhonetic\t一\n"
                 "U+4E00\tkIRG_GSource\tG0- yi\n"
                 "not-a-codepoint\tkDefinition\tignored\n"
                 "U+4E8C\tkDefinition\ttwo\n",
@@ -35,7 +41,7 @@ class UnihanImportTests(unittest.TestCase):
             records = load_unihan(source)
 
         self.assertEqual(set(records), {"U+4E00", "U+4E8C"})
-        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese", "kTraditionalVariant", "kRSUnicode", "kTotalStrokes", "kIICore"})
+        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese", "kTraditionalVariant", "kRSUnicode", "kTotalStrokes", "kIICore", "kCangjie", "kFourCornerCode", "kFrequency", "kGradeLevel", "kPhonetic"})
         item = records["U+4E00"]["kDefinition"][0]
         self.assertEqual(item["value"], "one; a; an")
         self.assertEqual(item["version"], UNIHAN_VERSION)
@@ -45,6 +51,32 @@ class UnihanImportTests(unittest.TestCase):
         self.assertEqual(structure["radical_strokes"][0]["residual_strokes"], 1)
         self.assertEqual([x["count"] for x in structure["total_strokes"]], [1, 2])
         self.assertEqual(structure["iicore"][0]["value"], "G")
+
+    def test_normalizes_unihan_reference_codes_and_numeric_levels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "Unihan_DictionaryLikeData.txt"
+            source.write_text(
+                "U+4E00\tkCangjie\t一弓人\n"
+                "U+4E00\tkFourCornerCode\t1000.0\n"
+                "U+4E00\tkFrequency\t1\n"
+                "U+4E00\tkGradeLevel\t1\n"
+                "U+4E00\tkPhonetic\t一\n",
+                encoding="utf-8",
+            )
+            properties = load_unihan(source)["U+4E00"]
+        normalized = normalize_reference_data(properties)
+        self.assertEqual(normalized["kCangjie"][0]["value"], "一弓人")
+        self.assertEqual(normalized["kFourCornerCode"][0]["raw_value"], "1000.0")
+        self.assertEqual(normalized["kFrequency"][0]["value"], 1)
+        self.assertEqual(normalized["kGradeLevel"][0]["value"], 1)
+        self.assertEqual(normalized["kPhonetic"][0]["value"], "一")
+
+    def test_rejects_non_scalar_unihan_codepoints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "Unihan_Readings.txt"
+            source.write_text("U+110000\tkDefinition\tinvalid\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "有效 Unicode 标量值"):
+                load_unihan(source)
 
     def test_parses_radical_variants_and_multiple_readings(self):
         properties = {"kRSUnicode":[{"value":"1'.2 85.3","source":"Unicode Unihan",

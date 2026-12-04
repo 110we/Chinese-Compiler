@@ -38,7 +38,10 @@ class SemanticProfileTests(unittest.TestCase):
                 "U+4E00\tkDefinition\tone; a; an\n"
                 "U+4E00\tkMandarin\tyī\n"
                 "U+4E00\tkTraditionalVariant\tU+58F9\n"
-                "U+4E00\tkRSUnicode\t1.1\n",
+                "U+4E00\tkRSUnicode\t1.1\n"
+                "U+4E00\tkCangjie\t一弓人\n"
+                "U+4E00\tkFrequency\t1\n"
+                "U+4E00\tkGradeLevel\t1\n",
                 encoding="utf-8",
             )
             records = load_unihan(source)
@@ -58,6 +61,9 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["normalized_variant_relations"]["kTraditionalVariant"][0]["target_codepoint"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
+            self.assertEqual(profile["unicode_knowledge"]["reference_data"]["kCangjie"][0]["value"], "一弓人")
+            self.assertEqual(profile["unicode_knowledge"]["normalized_reference_data"]["kFrequency"][0]["value"], 1)
+            self.assertEqual(profile["unicode_knowledge"]["normalized_reference_data"]["kGradeLevel"][0]["value"], 1)
             normalized = profile["unicode_knowledge"]["normalized_structure"]["radical_strokes"][0]
             self.assertEqual(normalized["radical_number"], 1)
             self.assertEqual(normalized["residual_strokes"], 1)

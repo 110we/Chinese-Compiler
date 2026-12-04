@@ -33,6 +33,13 @@ def parse_ids(sequence: str) -> dict:
             raise ValueError("missing_operand")
         token = source[index]
         index += 1
+        scalar = ord(token)
+        if 0xD800 <= scalar <= 0xDFFF or scalar > 0x10FFFF:
+            raise ValueError("invalid_unicode_scalar")
+        if _is_variation_selector(token):
+            raise ValueError("orphan_variation_selector")
+        if token.isspace():
+            raise ValueError("whitespace_in_sequence")
         if token in BINARY_OPERATORS or token in TRINARY_OPERATORS:
             operator_count += 1
             arity = 3 if token in TRINARY_OPERATORS else 2

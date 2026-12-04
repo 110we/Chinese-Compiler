@@ -18,7 +18,12 @@ VARIANT_PROPERTIES = {
     "kTraditionalVariant", "kSimplifiedVariant", "kZVariant", "kCompatibilityVariant",
 }
 STRUCTURE_PROPERTIES = {"kRSUnicode", "kTotalStrokes", "kIICore"}
-KNOWLEDGE_PROPERTIES = VARIANT_PROPERTIES | STRUCTURE_PROPERTIES
+REFERENCE_PROPERTIES = {
+    "kCangjie", "kFourCornerCode", "kPhonetic", "kFrequency",
+    "kGradeLevel", "kHanyuPinlu", "kPrimaryNumeric",
+    "kAccountingNumeric", "kOtherNumeric",
+}
+KNOWLEDGE_PROPERTIES = VARIANT_PROPERTIES | STRUCTURE_PROPERTIES | REFERENCE_PROPERTIES
 SUPPORTED_PROPERTIES = MEANING_PROPERTIES | READING_PROPERTIES | KNOWLEDGE_PROPERTIES
 
 
@@ -49,6 +54,11 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
         codepoint, prop, value = parts
         if not codepoint.startswith("U+") or prop not in SUPPORTED_PROPERTIES:
             continue
+        if not re.fullmatch(r"U\+[0-9A-Fa-f]{4,6}", codepoint):
+            raise ValueError(f"Unihan 码点格式无效：{codepoint}")
+        scalar = int(codepoint[2:], 16)
+        if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+            raise ValueError(f"Unihan 码点不是有效 Unicode 标量值：{codepoint}")
         bucket = records.setdefault(codepoint.upper(), {})
         bucket.setdefault(prop, []).append({
             "value": value,
@@ -92,6 +102,30 @@ def normalize_structure(properties: dict[str, list[dict[str, str]]]) -> dict[str
         })
     return normalized
 
+
+
+def normalize_reference_data(
+    properties: dict[str, list[dict[str, str]]],
+) -> dict[str, list[dict[str, object]]]:
+    """标准化 Unihan 检索码与参考数据；保留原始值和来源，不推导编程语义。"""
+    normalized: dict[str, list[dict[str, object]]] = {}
+    for prop in sorted(REFERENCE_PROPERTIES):
+        for record in properties.get(prop, []):
+            for token in record["value"].split():
+                value: object = token
+                if prop in {"kFrequency", "kGradeLevel"}:
+                    if not token.isdecimal():
+                        continue
+                    value = int(token)
+                normalized.setdefault(prop, []).append({
+                    "value": value,
+                    "raw_value": token,
+                    "source": record["source"],
+                    "version": record["version"],
+                    "source_url": record["source_url"],
+                    "property": prop,
+                })
+    return normalized
 
 
 def normalize_variant_relations(

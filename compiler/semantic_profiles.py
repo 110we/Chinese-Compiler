@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
-from .unihan_import import load_unihan, load_usource_ids, normalize_structure, normalize_variant_relations, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
+from .unihan_import import load_unihan, load_usource_ids, normalize_structure, normalize_variant_relations, normalize_reference_data, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES, REFERENCE_PROPERTIES
 from .ids import parse_ids
 from .zhss import load_zhss_registry
 
@@ -177,11 +177,17 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     "requires_explicit_choice": len(zhss_by_character.get(character, [])) > 1,
                 },
                 "unicode_knowledge": {
-                    "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES) or ids_records else "unreviewed",
+                    "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES | REFERENCE_PROPERTIES) or ids_records else "unreviewed",
                     "variant_relations": {prop: properties[prop] for prop in sorted(VARIANT_PROPERTIES) if prop in properties},
                     "normalized_variant_relations": normalize_variant_relations(properties),
                     "structure": {prop: properties[prop] for prop in sorted(STRUCTURE_PROPERTIES) if prop in properties},
                     "normalized_structure": normalize_structure(properties),
+                    "reference_data": {
+                        prop: properties[prop]
+                        for prop in sorted(REFERENCE_PROPERTIES)
+                        if prop in properties
+                    },
+                    "normalized_reference_data": normalize_reference_data(properties),
                     "ideographic_description_sequences": ids_records,
                 },
                 "composition": {

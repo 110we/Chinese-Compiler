@@ -172,7 +172,7 @@ def build_hanzi_library(
             for item in lexical.get("external_glosses", [])
             if item.get("property")
         )
-        for group_name in ("variant_relations", "structure"):
+        for group_name in ("variant_relations", "structure", "reference_data"):
             for property_name, records in profile.get("unicode_knowledge", {}).get(group_name, {}).items():
                 if records:
                     properties_for_character.add(property_name)

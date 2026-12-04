@@ -583,6 +583,56 @@
               "additionalProperties": false
             }
           }
+        },
+        "reference_data": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/unihanPropertyRecord"
+            }
+          }
+        },
+        "normalized_reference_data": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "raw_value",
+                "source",
+                "version",
+                "source_url",
+                "property"
+              ],
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                },
+                "raw_value": {
+                  "type": "string"
+                },
+                "source": {
+                  "const": "Unicode Unihan"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "property": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
         }
       },
       "additionalProperties": false

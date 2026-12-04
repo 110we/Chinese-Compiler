@@ -20,6 +20,10 @@ class IdeographicDescriptionSequenceTests(unittest.TestCase):
         atom = parse_ids("木\U000E0100")
         self.assertEqual(atom["tree"]["value"], "木\U000E0100")
 
+    def test_rejects_orphan_variation_selectors_and_whitespace(self):
+        self.assertEqual(parse_ids("\\U000E0100")["reason"], "orphan_variation_selector")
+        self.assertEqual(parse_ids("⿰木 本")["reason"], "whitespace_in_sequence")
+
     def test_marks_incomplete_and_trailing_sequences_unparsed(self):
         self.assertEqual(parse_ids("⿰木")["reason"], "missing_operand")
         self.assertEqual(parse_ids("木本")["reason"], "trailing_content")

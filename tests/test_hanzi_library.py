@@ -90,7 +90,9 @@ class HanziLibraryTests(unittest.TestCase):
             unihan.write_text(
                 "U+4E00\tkDefinition\tone\n"
                 "U+4E00\tkMandarin\tyī\n"
-                "U+4E00\tkRSUnicode\t1.1\n",
+                "U+4E00\tkRSUnicode\t1.1\n"
+                "U+4E00\tkCangjie\t一弓人\n"
+                "U+4E00\tkFrequency\t1\n",
                 encoding="utf-8",
             )
             report = build_hanzi_library(
@@ -101,6 +103,8 @@ class HanziLibraryTests(unittest.TestCase):
             self.assertEqual(coverage["unihan_property_character_coverage"]["kDefinition"], 1)
             self.assertEqual(coverage["unihan_property_character_coverage"]["kMandarin"], 1)
             self.assertEqual(coverage["unihan_property_character_coverage"]["kRSUnicode"], 1)
+            self.assertEqual(coverage["unihan_property_character_coverage"]["kCangjie"], 1)
+            self.assertEqual(coverage["unihan_property_character_coverage"]["kFrequency"], 1)
 
     def test_reports_single_character_dictionary_gloss_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
