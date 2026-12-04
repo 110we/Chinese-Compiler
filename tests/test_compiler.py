@@ -376,7 +376,7 @@ class CompilerTests(unittest.TestCase):
     def test_integer_expression_is_valid_list_index(self):
         self.assertEqual(
             self.run_compiled("变量 数组 = [10, 20, 30]\n显示(数组[1 + 1])"),
-            "30\\n",
+            "30\n",
         )
 
     def test_compiled_nested_list_indexing_executes(self):
