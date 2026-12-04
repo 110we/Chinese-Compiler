@@ -83,3 +83,13 @@ jobs:
           cmp /tmp/loop-expected.txt /tmp/loop-native.txt
           runtime/rust-vm/target/release/zhong-vm --container /tmp/loop-control.zhbc.json > /tmp/loop-container.txt
           cmp /tmp/loop-native.txt /tmp/loop-container.txt
+      - name: 验证列表创建、索引与修改
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
+        run: |
+          zhong 字节码 examples/lists.zhong -o /tmp/lists.zhbc.json
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/lists.zhbc.json > /tmp/lists-native.txt
+          printf '[10, 99, 30]\n99\n3\n' > /tmp/lists-expected.txt
+          cmp /tmp/lists-expected.txt /tmp/lists-native.txt
+          runtime/rust-vm/target/release/zhong-vm --container /tmp/lists.zhbc.json > /tmp/lists-container.txt
+          cmp /tmp/lists-native.txt /tmp/lists-container.txt

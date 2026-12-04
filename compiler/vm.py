@@ -17,6 +17,8 @@ def display_value(value: object) -> str:
         return "真"
     if value is False:
         return "假"
+    if isinstance(value, list):
+        return "[" + ", ".join(display_value(item) for item in value) + "]"
     return str(value)
 
 class VirtualMachine:
@@ -33,6 +35,25 @@ class VirtualMachine:
         while pc<len(program):
             ins=program[pc]; op,*args=ins
             if op=="PUSH_CONST": self.stack.append(args[0])
+            elif op=="MAKE_LIST":
+                count=args[0]
+                if count>len(self.stack): raise VMError("MAKE_LIST：运行栈下溢")
+                values=self.stack[-count:] if count else []
+                if count: del self.stack[-count:]
+                self.stack.append(list(values))
+            elif op=="GET_INDEX":
+                index=self._pop(op); target=self._pop(op)
+                if not isinstance(target,list): raise VMError("GET_INDEX 只支持列表")
+                if type(index) is not int: raise VMError("列表索引必须为整数")
+                try: self.stack.append(target[index])
+                except IndexError as exc: raise VMError("列表索引越界") from exc
+            elif op=="SET_INDEX":
+                value=self._pop(op); index=self._pop(op); target=self._pop(op)
+                if not isinstance(target,list): raise VMError("SET_INDEX 只支持列表")
+                if type(index) is not int: raise VMError("列表索引必须为整数")
+                try: target[index]=value
+                except IndexError as exc: raise VMError("列表索引越界") from exc
+                self.stack.append(target)
             elif op=="LOAD_NAME":
                 name=args[0]
                 if name in self.locals: self.stack.append(self.locals[name])
@@ -112,7 +133,7 @@ class VirtualMachine:
 
 def _validate_instructions(instructions: object) -> None:
     if not isinstance(instructions,list) or not instructions: raise VMError("字节码 instructions 必须是非空数组")
-    arity={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":1,"ADD":0,"SUB":0,"MUL":0,"DIV":0,"MOD":0,"NEG":0,"NOT":0,
+    arity={"PUSH_CONST":1,"MAKE_LIST":1,"GET_INDEX":0,"SET_INDEX":0,"LOAD_NAME":1,"STORE_NAME":1,"ADD":0,"SUB":0,"MUL":0,"DIV":0,"MOD":0,"NEG":0,"NOT":0,
       "EQ":0,"NE":0,"LT":0,"LE":0,"GT":0,"GE":0,"JUMP":1,"JUMP_IF_FALSE":1,"CALL":2,"RETURN":0,"PRINT":0,"HALT":0}
     calls=[]
     for i,ins in enumerate(instructions):
@@ -120,6 +141,8 @@ def _validate_instructions(instructions: object) -> None:
         op,*args=ins
         if not isinstance(op,str) or op not in arity: raise VMError(f"第 {i+1} 条指令操作码无效：{op!r}")
         if len(args)!=arity[op]: raise VMError(f"{op} 指令参数数量错误")
+        if op=="MAKE_LIST" and (type(args[0]) is not int or args[0]<0):
+            raise VMError("MAKE_LIST 元素数量无效")
         if op=="PUSH_CONST":
             v=args[0]
             if v is not None and type(v) not in {str,int,float,bool}: raise VMError("PUSH_CONST 常量类型无效")
@@ -147,8 +170,10 @@ def _validate_instructions(instructions: object) -> None:
         op,*args=instructions[pc]
         if op=="CALL":
             effect=1-len(args[1])
+        elif op=="MAKE_LIST":
+            effect=1-args[0]
         else:
-            effect={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":-1,"NEG":0,"NOT":0,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,"MOD":-1,
+            effect={"PUSH_CONST":1,"MAKE_LIST":0,"GET_INDEX":-1,"SET_INDEX":-2,"LOAD_NAME":1,"STORE_NAME":-1,"NEG":0,"NOT":0,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,"MOD":-1,
               "EQ":-1,"NE":-1,"LT":-1,"LE":-1,"GT":-1,"GE":-1,"JUMP":0,"JUMP_IF_FALSE":-1,
               "RETURN":-1,"PRINT":-1,"HALT":0}[op]
         after=depth+effect

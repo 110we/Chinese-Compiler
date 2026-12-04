@@ -135,7 +135,7 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
         node[""] = token_kind
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
-    punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "%": "PERCENT", "<": "LT", ">": "GT"}
+    punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", "[": "LBRACKET", "]": "RBRACKET", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "%": "PERCENT", "<": "LT", ">": "GT"}
     multi = {"==": "EQEQ", "!=": "NE", "<=": "LE", ">=": "GE"}
     while i < len(source):
         ch = source[i]
@@ -254,7 +254,7 @@ AST_NODE_TYPE_IDS = {
     "add":"ZHAST.EXPR.ADD","subtract":"ZHAST.EXPR.SUBTRACT","multiply":"ZHAST.EXPR.MULTIPLY",
     "divide":"ZHAST.EXPR.DIVIDE","modulo":"ZHAST.EXPR.MODULO","negate":"ZHAST.EXPR.NEGATE","logical_not":"ZHAST.EXPR.NOT","logical_and":"ZHAST.EXPR.LOGICAL.AND","logical_or":"ZHAST.EXPR.LOGICAL.OR","compare_eq":"ZHAST.EXPR.COMPARE.EQ","compare_ne":"ZHAST.EXPR.COMPARE.NE",
     "compare_lt":"ZHAST.EXPR.COMPARE.LT","compare_le":"ZHAST.EXPR.COMPARE.LE","compare_gt":"ZHAST.EXPR.COMPARE.GT",
-    "compare_ge":"ZHAST.EXPR.COMPARE.GE","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
+    "compare_ge":"ZHAST.EXPR.COMPARE.GE","list":"ZHAST.EXPR.LIST","index":"ZHAST.EXPR.INDEX","index_assign":"ZHAST.STMT.INDEX_ASSIGN","if":"ZHAST.STMT.IF","while":"ZHAST.STMT.WHILE",
     "function":"ZHAST.DECL.FUNCTION","return":"ZHAST.STMT.RETURN","break":"ZHAST.STMT.BREAK","continue":"ZHAST.STMT.CONTINUE","call":"ZHAST.EXPR.CALL","parameter":"ZHAST.DECL.PARAMETER"
 }
 
@@ -295,6 +295,16 @@ class Parser:
             name = self.take("IDENT").value
             self.take("EQUAL")
             return Node("reassign", name, [self.expression()])
+        if k == "IDENT" and self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].kind == "LBRACKET":
+            saved = self.pos
+            name = self.take("IDENT").value
+            self.take("LBRACKET")
+            index = self.expression()
+            self.take("RBRACKET")
+            if self.current().kind == "EQUAL":
+                self.take("EQUAL")
+                return Node("index_assign", name, [index, self.expression()])
+            self.pos = saved
         if k=="VAR":
             self.take("VAR"); name=self.take("IDENT").value; self.take("EQUAL"); return Node("assign",name,[self.expression()])
         if k=="SHOW":
@@ -364,15 +374,27 @@ class Parser:
         if t.kind == "NOT":
             self.pos += 1
             return Node("logical_not", children=[self.factor()])
-        if t.kind=="STRING": self.pos+=1; return Node("string",t.value)
-        if t.kind=="NUMBER":
+        if t.kind=="STRING":
+            self.pos+=1; node=Node("string",t.value)
+        elif t.kind=="NUMBER":
             self.pos+=1
             try: v=float(t.value) if "." in t.value else int(t.value)
             except ValueError as exc: raise CompileError("数字格式错误") from exc
-            return Node("number",v)
-        if t.kind in {"TRUE","FALSE"}: self.pos+=1; return Node("boolean",t.kind=="TRUE")
-        if t.kind=="NULL": self.pos+=1; return Node("null",None)
-        if t.kind=="IDENT":
+            node=Node("number",v)
+        elif t.kind in {"TRUE","FALSE"}:
+            self.pos+=1; node=Node("boolean",t.kind=="TRUE")
+        elif t.kind=="NULL":
+            self.pos+=1; node=Node("null",None)
+        elif t.kind=="LBRACKET":
+            self.take("LBRACKET"); items=[]
+            if self.current().kind!="RBRACKET":
+                while True:
+                    items.append(self.expression())
+                    if self.current().kind!="COMMA": break
+                    self.take("COMMA")
+                    if self.current().kind=="RBRACKET": break
+            self.take("RBRACKET"); node=Node("list",children=items)
+        elif t.kind=="IDENT":
             self.pos+=1
             if self.current().kind=="LPAREN":
                 self.take("LPAREN"); args=[]
@@ -381,10 +403,16 @@ class Parser:
                         args.append(self.expression())
                         if self.current().kind!="COMMA": break
                         self.take("COMMA")
-                self.take("RPAREN"); return Node("call",t.value,args)
-            return Node("name",t.value)
-        if t.kind=="LPAREN": self.take("LPAREN"); e=self.expression(); self.take("RPAREN"); return e
-        raise CompileError("此处需要字符串、数字、布尔值、变量或函数调用")
+                self.take("RPAREN"); node=Node("call",t.value,args)
+            else: node=Node("name",t.value)
+        elif t.kind=="LPAREN":
+            self.take("LPAREN"); node=self.expression(); self.take("RPAREN")
+        else:
+            raise CompileError("此处需要字符串、数字、布尔值、列表、变量或函数调用")
+        while self.current().kind=="LBRACKET":
+            self.take("LBRACKET"); index=self.expression(); self.take("RBRACKET")
+            node=Node("index",children=[node,index])
+        return node
 
 def check_types(nodes):
     funcs={n.value:n for n in nodes if n.kind=="function"}
@@ -401,6 +429,21 @@ def check_types(nodes):
         elif n.kind=="number": typ="number"
         elif n.kind=="boolean": typ="boolean"
         elif n.kind=="null": typ="null"
+        elif n.kind=="list":
+            item_types=[infer(item,env) for item in n.children or []]
+            if not item_types: element_type="any"
+            else:
+                element_type=item_types[0]
+                for item_type in item_types[1:]:
+                    if item_type != element_type and "any" not in {item_type,element_type}:
+                        raise CompileError(f"列表元素类型必须一致：{element_type} 与 {item_type}")
+                    if element_type=="any": element_type=item_type
+            typ=f"list[{element_type}]"
+        elif n.kind=="index":
+            base,index=[infer(child,env) for child in n.children or []]
+            if not base.startswith("list["): raise CompileError("索引操作只支持列表")
+            if index not in {"number","any"}: raise CompileError("列表索引必须为整数")
+            typ=base[5:-1]
         elif n.kind=="name":
             if n.value not in env: raise CompileError(f"变量尚未定义：{n.value}")
             typ=env[n.value]
@@ -443,6 +486,17 @@ def check_types(nodes):
         local=dict(env)
         for st in body:
             if st.kind=="assign": st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
+            elif st.kind=="index_assign":
+                if st.value not in local: raise CompileError(f"不能修改尚未定义的列表：{st.value}")
+                list_type=local[st.value]
+                if not list_type.startswith("list["): raise CompileError(f"变量 {st.value} 不是列表")
+                index_type=infer(st.children[0],local)
+                if index_type not in {"number","any"}: raise CompileError("列表索引必须为整数")
+                value_type=infer(st.children[1],local)
+                element_type=list_type[5:-1]
+                if value_type != element_type and "any" not in {value_type,element_type}:
+                    raise CompileError(f"列表元素类型不匹配：需要 {element_type}，得到 {value_type}")
+                st.inferred_type=list_type
             elif st.kind=="reassign":
                 if st.value not in local: raise CompileError(f"不能重新赋值尚未定义的变量：{st.value}")
                 assigned_type = infer(st.children[0], local)
@@ -482,6 +536,8 @@ def py_expr(node):
     if node.kind=="number": return repr(node.value)
     if node.kind=="boolean": return "True" if node.value else "False"
     if node.kind=="null": return "None"
+    if node.kind=="list": return "[" + ", ".join(py_expr(x) for x in node.children or []) + "]"
+    if node.kind=="index": return f"{py_expr(node.children[0])}[{py_expr(node.children[1])}]"
     if node.kind=="name": return str(node.value)
     if node.kind=="call": return f"{node.value}({', '.join(py_expr(x) for x in node.children or [])})"
     ops={"add":"+","subtract":"-","multiply":"*","divide":"/","modulo":"%","compare_eq":"==","compare_ne":"!=","compare_lt":"<","compare_le":"<=","compare_gt":">","compare_ge":">="}
@@ -494,7 +550,10 @@ def compile_source(source,registry=None):
     def emit(body,indent=0):
         pad="    "*indent
         for n in body:
-            if n.kind in {"assign", "reassign"}:
+            if n.kind == "index_assign":
+                if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效标识符：{n.value}")
+                output.append(pad+f"{n.value}[{py_expr(n.children[0])}] = {py_expr(n.children[1])}")
+            elif n.kind in {"assign", "reassign"}:
                 if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效标识符：{n.value}")
                 output.append(pad+f"{n.value} = {py_expr(n.children[0])}")
             elif n.kind=="show": output.append(pad+f"print({py_expr(n.children[0])})")

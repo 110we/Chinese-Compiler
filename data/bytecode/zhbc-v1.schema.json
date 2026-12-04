@@ -62,6 +62,8 @@
               {
                 "enum": [
                   "ADD",
+                  "GET_INDEX",
+                  "SET_INDEX",
                   "SUB",
                   "MUL",
                   "DIV",
@@ -86,7 +88,8 @@
               {
                 "enum": [
                   "JUMP",
-                  "JUMP_IF_FALSE"
+                  "JUMP_IF_FALSE",
+                  "MAKE_LIST"
                 ]
               },
               {

@@ -35,6 +35,28 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(空 < 空)")
 
+    def test_list_literal_index_and_assignment_compile(self):
+        source = "变量 数组 = [1, 2, 3]\n数组[1] = 8\n显示(数组[1])"
+        generated = compiler.compile_source(source)
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("数组 = [1, 2, 3]", generated)
+        self.assertIn("数组[1] = 8", generated)
+        self.assertIn("print(数组[1])", generated)
+
+    def test_list_ast_has_stable_type_ids(self):
+        ast = compiler.Parser(compiler.tokenize("变量 数组 = [[1], [2]]")).parse()
+        self.assertEqual(ast[0].children[0].node_type_id, "ZHAST.EXPR.LIST")
+        compiler.check_types(ast)
+        self.assertEqual(ast[0].inferred_type, "list[list[number]]")
+
+    def test_list_rejects_mixed_element_types(self):
+        with self.assertRaisesRegex(compiler.CompileError, "列表元素类型必须一致"):
+            compiler.compile_source('变量 数组 = [1, "二"]')
+
+    def test_indexing_non_list_is_rejected(self):
+        with self.assertRaisesRegex(compiler.CompileError, "索引操作只支持列表"):
+            compiler.compile_source('变量 数字 = 1\n显示(数字[0])')
+
     def test_loop_control_keywords_compile(self):
         source = "循环 (假) {\n继续\n跳出\n}"
         generated = compiler.compile_source(source)

@@ -118,6 +118,34 @@ class VirtualMachineTests(unittest.TestCase):
         code = compile_bytecode("循环 (假) {\n继续\n}")
         self.assertTrue(any(row[0] == "JUMP" for row in code))
 
+    def test_list_literal_index_and_mutation(self):
+        source = "变量 数组 = [10, 20, 30]\n数组[1] = 99\n显示(数组)\n显示(数组[1])\n"
+        output = io.StringIO()
+        values = run_source(source, output)
+        self.assertEqual(output.getvalue(), "[10, 99, 30]\n99\n")
+        self.assertEqual(values["数组"], [10, 99, 30])
+        code = compile_bytecode(source)
+        self.assertIn(["MAKE_LIST", 3], code)
+        self.assertIn(["GET_INDEX"], code)
+        self.assertIn(["SET_INDEX"], code)
+
+    def test_nested_lists_and_negative_index(self):
+        output = io.StringIO()
+        run_source("变量 矩阵 = [[1, 2], [3, 4]]\n显示(矩阵[1][0])\n显示(矩阵[-1][1])\n", output)
+        self.assertEqual(output.getvalue(), "3\n4\n")
+
+    def test_list_index_out_of_range_is_rejected(self):
+        with self.assertRaisesRegex(VMError, "列表索引越界"):
+            run_source("变量 数组 = [1]\n显示(数组[2])\n", io.StringIO())
+
+    def test_list_index_must_be_integer_at_runtime(self):
+        with self.assertRaisesRegex(VMError, "列表索引必须为整数"):
+            run_source("变量 数组 = [1]\n显示(数组[0.5])\n", io.StringIO())
+
+    def test_list_assignment_type_mismatch_is_rejected(self):
+        with self.assertRaises(CompileError):
+            compile_bytecode('变量 数组 = [1, 2]\n数组[0] = "文字"')
+
     def test_function_call_and_return(self):
         output = io.StringIO()
         run_source('函数 加一(x) {\n返回 x + 1\n}\n显示(加一(41))\n', output)

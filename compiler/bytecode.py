@@ -18,6 +18,12 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
             code.append(["PUSH_CONST", node.value])
         elif node.kind == "name":
             code.append(["LOAD_NAME", node.value])
+        elif node.kind == "list":
+            for item in node.children or []: expression(item)
+            code.append(["MAKE_LIST", len(node.children or [])])
+        elif node.kind == "index":
+            expression(node.children[0]); expression(node.children[1])
+            code.append(["GET_INDEX"])
         elif node.kind == "logical_and":
             expression(node.children[0])
             branch = len(code)
@@ -59,6 +65,10 @@ def compile_bytecode(source: str, registry: dict | None = None) -> list[list[obj
         for node in body:
             if node.kind in {"assign", "reassign"}:
                 expression(node.children[0]); code.append(["STORE_NAME",str(node.value)])
+            elif node.kind == "index_assign":
+                code.append(["LOAD_NAME",str(node.value)])
+                expression(node.children[0]); expression(node.children[1])
+                code.append(["SET_INDEX"]); code.append(["STORE_NAME",str(node.value)])
             elif node.kind == "show":
                 expression(node.children[0]); code.append(["PRINT"])
             elif node.kind == "if":
