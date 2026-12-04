@@ -76,7 +76,7 @@ jobs:
         env:
           ZHONG_CONTAINER_ENGINE: docker
         run: |
-          printf '变量 i = 0\n变量 total = 0\n循环 (i < 5) {\n i = i + 1\n 若 (i == 2) { 继续 }\n 若 (i == 4) { 跳出 }\n total = total + i\n}\n显示(total)\n' > /tmp/loop-control.zhong
+          printf '变量 i = 0\n变量 total = 0\n循环 (i < 5) {\n i = i + 1\n 若 (i == 2) {\n 继续\n }\n 若 (i == 4) {\n 跳出\n }\n total = total + i\n}\n显示(total)\n' > /tmp/loop-control.zhong
           zhong 字节码 /tmp/loop-control.zhong -o /tmp/loop-control.zhbc.json
           runtime/rust-vm/target/release/zhong-vm --native /tmp/loop-control.zhbc.json > /tmp/loop-native.txt
           printf '4\n' > /tmp/loop-expected.txt

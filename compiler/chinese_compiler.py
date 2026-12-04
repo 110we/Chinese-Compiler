@@ -300,9 +300,12 @@ class Parser:
         if k=="SHOW":
             self.take("SHOW"); self.take("LPAREN"); e=self.expression(); self.take("RPAREN"); return Node("show",children=[e])
         if k=="IF":
-            self.take("IF"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN"); body=self.braced(); self.skip_newlines()
+            self.take("IF"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN"); body=self.braced()
+            after_body = self.pos
+            self.skip_newlines()
             other=[]
             if self.current().kind=="ELSE": self.take("ELSE"); other=self.braced()
+            else: self.pos = after_body
             return Node("if",children=[cond],extra={"body":body,"else_body":other})
         if k=="WHILE":
             self.take("WHILE"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN")
