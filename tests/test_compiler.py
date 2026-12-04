@@ -347,27 +347,27 @@ class CompilerTests(unittest.TestCase):
 
     def test_compiled_unicode_identifier_and_digits_execute(self):
         self.assertEqual(
-            self.run_compiled("变量 数值 = １２３\\n显示(数值)"),
-            "123\\n",
+            self.run_compiled("变量 数值 = １２３\n显示(数值)"),
+            "123\n",
         )
 
     def test_compiled_string_escapes_execute_as_expected(self):
         self.assertEqual(
-            self.run_compiled('显示("第一行\\n第二行")'),
-            "第一行\\n第二行\\n",
+            self.run_compiled('显示("第一行\n第二行")'),
+            "第一行\n第二行\n",
         )
 
     def test_compiled_function_and_control_flow_execute(self):
         source = (
-            "函数 加一(x) {\\n返回 x + 1\\n}\\n"
-            "变量 数 = 0\\n"
-            "循环 (数 < 3) {\\n显示(加一(数))\\n数 = 数 + 1\\n}"
+            "函数 加一(x) {\n返回 x + 1\n}\n"
+            "变量 数 = 0\n"
+            "循环 (数 < 3) {\n显示(加一(数))\n数 = 数 + 1\n}"
         )
-        self.assertEqual(self.run_compiled(source), "1\\n2\\n3\\n")
+        self.assertEqual(self.run_compiled(source), "1\n2\n3\n")
 
     def test_compiled_nested_list_indexing_executes(self):
-        source = "变量 表 = [[1, 2], [3, 4]]\\n显示(表[1][0])"
-        self.assertEqual(self.run_compiled(source), "3\\n")
+        source = "变量 表 = [[1, 2], [3, 4]]\n显示(表[1][0])"
+        self.assertEqual(self.run_compiled(source), "3\n")
 
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
