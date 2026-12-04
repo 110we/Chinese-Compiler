@@ -33,7 +33,7 @@ class UnihanImportTests(unittest.TestCase):
             records = load_unihan(source)
 
         self.assertEqual(set(records), {"U+4E00", "U+4E8C"})
-        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese", "kTraditionalVariant", "kRSUnicode", "kTotalStrokes"})
+        self.assertEqual(set(records["U+4E00"]), {"kDefinition", "kMandarin", "kCantonese", "kTraditionalVariant", "kRSUnicode", "kTotalStrokes", "kIICore"})
         item = records["U+4E00"]["kDefinition"][0]
         self.assertEqual(item["value"], "one; a; an")
         self.assertEqual(item["version"], UNIHAN_VERSION)
