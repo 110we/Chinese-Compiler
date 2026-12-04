@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     semantic_list.add_argument("--状态", dest="status", choices=["draft", "candidate", "reviewed", "active", "deprecated"])
     lexicon_parser = commands.add_parser("词库", help="导入、查询和最长匹配分词中文词汇")
     lexicon_commands = lexicon_parser.add_subparsers(dest="lexicon_command")
-    lexicon_import = lexicon_commands.add_parser("导入", help="导入 CC-CEDICT UTF-8 文本词库")
+    lexicon_import = lexicon_commands.add_parser("导入", help="导入 CC-CEDICT UTF-8 文本或 GZip 词库")
     lexicon_import.add_argument("source")
     lexicon_import.add_argument("-o", "--output", default="build/cedict.jsonl")
     lexicon_lookup = lexicon_commands.add_parser("查询", help="查询词语的读音和义项候选")

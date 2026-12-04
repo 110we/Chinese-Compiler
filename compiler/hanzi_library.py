@@ -60,6 +60,7 @@ def build_hanzi_library(
     semantic_statuses: dict[str, int] = {}
     pronunciation_coverage = 0
     lexical_coverage = 0
+    dictionary_word_links = 0
     programming_semantics = 0
     for line_number, line in enumerate(profiles_path.open("r", encoding="utf-8"), 1):
         try:
@@ -73,6 +74,8 @@ def build_hanzi_library(
         lexical = profile.get("lexical_meanings", {})
         if lexical.get("options") or lexical.get("external_glosses"):
             lexical_coverage += 1
+        if profile.get("composition", {}).get("dictionary_entries"):
+            dictionary_word_links += 1
         if profile.get("programming_semantics", {}).get("status") == "active":
             programming_semantics += 1
 
@@ -90,6 +93,7 @@ def build_hanzi_library(
         "coverage": {
             "characters_with_pronunciation_candidates": pronunciation_coverage,
             "characters_with_lexical_glosses": lexical_coverage,
+            "characters_linked_to_dictionary_words": dictionary_word_links,
             "characters_with_active_programming_semantics": programming_semantics,
             "semantic_statuses": semantic_statuses,
             "unihan_source_characters": unihan_characters,

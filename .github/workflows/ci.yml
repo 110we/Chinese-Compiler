@@ -97,6 +97,22 @@ jobs:
           print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
           assert count == 101997 and len(slots) == 101997
           PY
+          python -c "import urllib.request; urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip', 'build/Unihan.zip')"
+          zhong 字符库 构建 --unihan build/Unihan.zip --输出目录 build/hanzi-library
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("build/hanzi-library/build-report.json").read_text(encoding="utf-8"))
+          coverage = report["coverage"]
+          print(f"Unihan source characters: {coverage['unihan_source_characters']}")
+          print(f"Characters with pronunciation candidates: {coverage['characters_with_pronunciation_candidates']}")
+          print(f"Characters with lexical glosses: {coverage['characters_with_lexical_glosses']}")
+          assert report["character_count"] == 101997
+          assert coverage["unihan_source_characters"] > 0
+          assert coverage["characters_with_pronunciation_candidates"] > 0
+          assert coverage["characters_with_lexical_glosses"] > 0
+          PY
       - name: 保存全量 HZID 编码库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
