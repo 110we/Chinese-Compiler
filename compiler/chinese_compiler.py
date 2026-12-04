@@ -54,7 +54,8 @@ def validate_registry(registry: dict) -> dict:
             or 0xD800 <= ord(character) <= 0xDFFF
         ) or not isinstance(definition, dict):
             raise CompileError(f"单字语义定义无效：{character!r}")
-        if definition.get("status", "未定义") not in {"未定义", "candidate", "active", "deprecated"}:
+        definition_status = definition.get("status", "未定义")
+        if not isinstance(definition_status, str) or definition_status not in {"未定义", "candidate", "active", "deprecated"}:
             raise CompileError(f"单字 {character!r} 的语义状态无效")
         readings = definition.get("reading_options", [])
         meanings = definition.get("meaning_options", [])
@@ -66,6 +67,7 @@ def validate_registry(registry: dict) -> dict:
                 not isinstance(option, dict)
                 or not isinstance(option.get("id"), str) or not option["id"]
                 or not isinstance(option.get("pinyin"), str) or not option["pinyin"]
+                or not isinstance(option.get("status", "candidate"), str)
                 or option.get("status", "candidate") not in {"candidate", "active", "deprecated"}
             ):
                 raise CompileError(f"单字 {character!r} 存在无效读音选项")
@@ -83,7 +85,7 @@ def validate_registry(registry: dict) -> dict:
             if option.get("status") not in {"candidate", "active", "deprecated"}:
                 raise CompileError(f"单字 {character!r} 的含义状态无效")
             token = option.get("token")
-            if token is not None and token not in supported_tokens:
+            if token is not None and (not isinstance(token, str) or token not in supported_tokens):
                 raise CompileError(f"单字 {character!r} 使用了不受支持的 token：{token!r}")
             codegen = option.get("codegen")
             if codegen is not None:
@@ -91,12 +93,13 @@ def validate_registry(registry: dict) -> dict:
                     raise CompileError(f"单字 {character!r} 的代码生成目标必须为 ZHBC")
                 if not isinstance(codegen.get("opcode"), str) or not codegen["opcode"]:
                     raise CompileError(f"单字 {character!r} 的代码生成定义缺少 opcode")
-                if codegen.get("status") not in {"candidate", "active"}:
+                if not isinstance(codegen.get("status"), str) or codegen.get("status") not in {"candidate", "active"}:
                     raise CompileError(f"单字 {character!r} 的代码生成状态无效")
             if option["id"] in meaning_ids:
                 raise CompileError(f"单字 {character!r} 的含义选项 ID 重复：{option['id']}")
             meaning_ids.add(option["id"])
-        if definition.get("selection_policy", "context_then_explicit") not in {
+        selection_policy = definition.get("selection_policy", "context_then_explicit")
+        if not isinstance(selection_policy, str) or selection_policy not in {
             "explicit", "context_then_explicit"
         }:
             raise CompileError(f"单字 {character!r} 的选择策略无效")
@@ -104,12 +107,12 @@ def validate_registry(registry: dict) -> dict:
         if not isinstance(word, str) or not word or not isinstance(definition, dict):
             raise CompileError(f"语义注册表关键字定义无效：{word!r}")
         status = definition.get("status", "candidate")
-        if status not in {"candidate", "active", "deprecated"}:
+        if not isinstance(status, str) or status not in {"candidate", "active", "deprecated"}:
             raise CompileError(f"关键字 {word!r} 的状态无效：{status!r}")
         if status != "active":
             continue
         token = definition.get("token")
-        if token not in supported_tokens:
+        if not isinstance(token, str) or token not in supported_tokens:
             raise CompileError(f"关键字 {word!r} 使用了不受支持的 token：{token!r}")
     return registry
 

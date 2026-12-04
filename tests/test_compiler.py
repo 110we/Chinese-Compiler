@@ -320,6 +320,21 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "关键字 .* 状态无效"):
             compiler.load_registry_from_data(registry)
 
+
+    def test_registry_malformed_values_raise_compile_error_not_type_error(self):
+        mutations = (
+            lambda registry: registry["keywords"]["显示"].update(status=[]),
+            lambda registry: registry["keywords"]["显示"].update(token=[]),
+            lambda registry: registry["single_characters"]["行"].update(selection_policy=[]),
+            lambda registry: registry["single_characters"]["行"]["reading_options"][0].update(status=[]),
+        )
+        for mutate in mutations:
+            registry = compiler.load_registry()
+            mutate(registry)
+            with self.subTest(registry=registry):
+                with self.assertRaises(compiler.CompileError):
+                    compiler.load_registry_from_data(registry)
+
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
         registry["single_characters"]["行"]["reading_options"].append(
