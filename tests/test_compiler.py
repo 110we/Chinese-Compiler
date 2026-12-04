@@ -153,8 +153,8 @@ class CompilerTests(unittest.TestCase):
 
     def test_forward_function_return_types_are_propagated(self):
         source = (
-            "函数 A() {\\n返回 B()\\n}\\n"
-            "函数 B() {\\n返回 1\\n}\\n"
+            "函数 A() {\n返回 B()\n}\n"
+            "函数 B() {\n返回 1\n}\n"
             "显示(A() + \"文字\")"
         )
         with self.assertRaisesRegex(compiler.CompileError, "加法类型不兼容"):

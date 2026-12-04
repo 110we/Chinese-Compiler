@@ -114,7 +114,7 @@ class SemanticProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
-            corpus.write_text("行\\n", encoding="utf-8")
+            corpus.write_text("行\n", encoding="utf-8")
             lexicon = root / "cedict.jsonl"
             rows = [
                 {"simplified": "行", "traditional": "行", "pinyin": "xing2",
@@ -125,7 +125,7 @@ class SemanticProfileTests(unittest.TestCase):
                  "source": "test", "license": "CC BY-SA 4.0"},
             ]
             lexicon.write_text(
-                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
                 encoding="utf-8",
             )
             output = root / "profiles.jsonl"

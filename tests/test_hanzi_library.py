@@ -85,12 +85,12 @@ class HanziLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
-            corpus.write_text("一\\n", encoding="utf-8")
+            corpus.write_text("一\n", encoding="utf-8")
             unihan = root / "Unihan_Readings.txt"
             unihan.write_text(
-                "U+4E00\\tkDefinition\\tone\\n"
-                "U+4E00\\tkMandarin\\tyī\\n"
-                "U+4E00\\tkRSUnicode\\t1.1\\n",
+                "U+4E00\tkDefinition\tone\n"
+                "U+4E00\tkMandarin\tyī\n"
+                "U+4E00\tkRSUnicode\t1.1\n",
                 encoding="utf-8",
             )
             report = build_hanzi_library(
@@ -106,7 +106,7 @@ class HanziLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             corpus = root / "hanzi.txt"
-            corpus.write_text("行\\n", encoding="utf-8")
+            corpus.write_text("行\n", encoding="utf-8")
             lexicon = root / "cedict.jsonl"
             lexicon.write_text(
                 json.dumps({
@@ -114,7 +114,7 @@ class HanziLibraryTests(unittest.TestCase):
                     "pinyin": "xing2", "syllables": ["xing2"], "definitions": ["to walk"],
                     "source": "CC-CEDICT", "source_release": "test",
                     "license": "CC BY-SA 4.0",
-                }, ensure_ascii=False) + "\\n",
+                }, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             report = build_hanzi_library(

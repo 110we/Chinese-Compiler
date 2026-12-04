@@ -65,16 +65,16 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_mixed_integer_float_addition_matches_rust_vm(self):
         output = io.StringIO()
-        run_source("显示(1 + 2.5)\\n显示(2.5 + 1)\\n", output)
-        self.assertEqual(output.getvalue(), "3.5\\n3.5\\n")
+        run_source("显示(1 + 2.5)\n显示(2.5 + 1)\n", output)
+        self.assertEqual(output.getvalue(), "3.5\n3.5\n")
 
     def test_mixed_numeric_comparisons_preserve_integer_precision(self):
         output = io.StringIO()
         run_source(
-            "显示(1 == 1.0)\\n显示(9007199254740993 > 9007199254740992.0)\\n",
+            "显示(1 == 1.0)\n显示(9007199254740993 > 9007199254740992.0)\n",
             output,
         )
-        self.assertEqual(output.getvalue(), "真\\n真\\n")
+        self.assertEqual(output.getvalue(), "真\n真\n")
 
     def test_boolean_and_integer_are_not_equal_in_raw_bytecode(self):
         vm = VirtualMachine(io.StringIO())
@@ -179,13 +179,13 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_forward_function_calls_execute(self):
         source = (
-            "函数 先调用() {\\n返回 后定义()\\n}\\n"
-            "函数 后定义() {\\n返回 42\\n}\\n"
-            "显示(先调用())\\n"
+            "函数 先调用() {\n返回 后定义()\n}\n"
+            "函数 后定义() {\n返回 42\n}\n"
+            "显示(先调用())\n"
         )
         output = io.StringIO()
         run_source(source, output)
-        self.assertEqual(output.getvalue(), "42\\n")
+        self.assertEqual(output.getvalue(), "42\n")
         self.assertIn(["CALL", 1, []], compile_bytecode(source))
 
     def test_reusing_vm_starts_with_clean_execution_state(self):

@@ -17,8 +17,8 @@ class IdeographicDescriptionSequenceTests(unittest.TestCase):
         parsed = parse_ids("〾⿱木⽊")
         self.assertTrue(parsed["approximate"])
         self.assertEqual(parsed["status"], "parsed_basic_grammar")
-        atom = parse_ids("木\\U000E0100")
-        self.assertEqual(atom["tree"]["value"], "木\\U000E0100")
+        atom = parse_ids("木\U000E0100")
+        self.assertEqual(atom["tree"]["value"], "木\U000E0100")
 
     def test_marks_incomplete_and_trailing_sequences_unparsed(self):
         self.assertEqual(parse_ids("⿰木")["reason"], "missing_operand")

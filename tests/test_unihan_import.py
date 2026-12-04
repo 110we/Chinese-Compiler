@@ -92,7 +92,7 @@ class UnihanImportTests(unittest.TestCase):
             nested = root / "Unihan"
             nested.mkdir()
             (nested / "Unihan_Readings.txt").write_text(
-                "\\ufeffU+4E00\\tkMandarin\\tyī\\n",
+                "\ufeffU+4E00\tkMandarin\tyī\n",
                 encoding="utf-8",
             )
             records = load_unihan(root)
@@ -154,7 +154,7 @@ class UnihanImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "USourceData.txt"
             source.write_text(
-                "BAD-00001;ExtB;U+20094;4.3;;⿰木本;ABC2;;5;3\\n",
+                "BAD-00001;ExtB;U+20094;4.3;;⿰木本;ABC2;;5;3\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "编号无效"):
