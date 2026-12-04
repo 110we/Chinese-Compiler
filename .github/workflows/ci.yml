@@ -46,6 +46,9 @@ jobs:
           zhong 运行 examples/modulo.zhong
           zhong 字节码 examples/modulo.zhong -o build/modulo.zhbc.json
           zhong 运行字节码 build/modulo.zhbc.json
+          zhong 运行 examples/null-and-boolean.zhong
+          zhong 字节码 examples/null-and-boolean.zhong -o build/null-and-boolean.zhbc.json
+          zhong 运行字节码 build/null-and-boolean.zhbc.json
       - name: 逐字编译完整汉字库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |

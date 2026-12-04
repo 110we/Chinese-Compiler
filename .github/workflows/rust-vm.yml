@@ -60,3 +60,14 @@ jobs:
           grep -Fx '3' /tmp/modulo-native.txt
           runtime/rust-vm/target/release/zhong-vm --container /tmp/modulo.zhbc.json > /tmp/modulo-container.txt
           cmp /tmp/modulo-native.txt /tmp/modulo-container.txt
+
+      - name: 验证空值与中文布尔值
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
+        run: |
+          zhong 字节码 examples/null-and-boolean.zhong -o /tmp/null-and-boolean.zhbc.json
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/null-and-boolean.zhbc.json > /tmp/null-native.txt
+          printf '空\n真\n假\n真\n' > /tmp/null-expected.txt
+          cmp /tmp/null-expected.txt /tmp/null-native.txt
+          runtime/rust-vm/target/release/zhong-vm --container /tmp/null-and-boolean.zhbc.json > /tmp/null-container.txt
+          cmp /tmp/null-native.txt /tmp/null-container.txt
