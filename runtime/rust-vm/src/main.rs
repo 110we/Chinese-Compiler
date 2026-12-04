@@ -52,11 +52,20 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         if args.len()!=arity{return Err(fail(format!("{} 指令参数数量错误",op)))}
         match op{
             "PUSH_CONST"=>{parse_constant(&args[0])?;}
-            "MAKE_LIST"=>{args[0].as_u64().ok_or_else(||fail("MAKE_LIST 元素数量必须为非负整数"))?;}
+            "MAKE_LIST"=>{
+                let count=args[0].as_u64().ok_or_else(||fail("MAKE_LIST 元素数量必须为非负整数"))?;
+                i64::try_from(count).map_err(|_|fail("MAKE_LIST 元素数量超出虚拟机范围"))?;
+                usize::try_from(count).map_err(|_|fail("MAKE_LIST 元素数量超出平台范围"))?;
+            }
             "LOAD_NAME"|"STORE_NAME"=>{let n=args[0].as_str().ok_or_else(||fail("变量名必须是字符串"))?;if !valid_name(n){return Err(fail("变量名无效"))}}
-            "JUMP"|"JUMP_IF_FALSE"=>{let t=args[0].as_u64().ok_or_else(||fail("跳转目标必须是非负整数"))? as usize;if t>=code.len(){return Err(fail("跳转目标越界"))}}
+            "JUMP"|"JUMP_IF_FALSE"=>{
+                let raw=args[0].as_u64().ok_or_else(||fail("跳转目标必须是非负整数"))?;
+                let t=usize::try_from(raw).map_err(|_|fail("跳转目标超出平台范围"))?;
+                if t>=code.len(){return Err(fail("跳转目标越界"))}
+            }
             "CALL"=>{
-                let t=args[0].as_u64().ok_or_else(||fail("CALL 目标必须是非负整数"))? as usize;
+                let raw=args[0].as_u64().ok_or_else(||fail("CALL 目标必须是非负整数"))?;
+                let t=usize::try_from(raw).map_err(|_|fail("CALL 目标超出平台范围"))?;
                 if t>=code.len(){return Err(fail("CALL 目标越界"))}
                 let ps=args[1].as_array().ok_or_else(||fail("CALL 参数列表无效"))?;
                 if ps.iter().any(|p|p.as_str().map(|s|!valid_name(s)).unwrap_or(true))
@@ -77,16 +86,22 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
         let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
         let effect:i64=match op{
             "PUSH_CONST"|"LOAD_NAME"=>1,
-            "MAKE_LIST"=>1-args[0].as_u64().unwrap() as i64,
+            "MAKE_LIST"=>{
+                let count=i64::try_from(args[0].as_u64().unwrap()).map_err(|_|fail("MAKE_LIST 元素数量超出虚拟机范围"))?;
+                1i64.checked_sub(count).ok_or_else(||fail("MAKE_LIST 栈效应溢出"))?
+            },
             "GET_INDEX"=>-1,
             "SET_INDEX"=>-2,
             "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
             "NEG"|"NOT"=>0,
             "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
-            "CALL"=>1-args[1].as_array().unwrap().len() as i64,
+            "CALL"=>{
+                let count=i64::try_from(args[1].as_array().unwrap().len()).map_err(|_|fail("CALL 参数数量超出虚拟机范围"))?;
+                1i64.checked_sub(count).ok_or_else(||fail("CALL 栈效应溢出"))?
+            },
             _=>0
         };
-        let after=depth+effect;
+        let after=depth.checked_add(effect).ok_or_else(||fail("字节码栈深度溢出"))?;
         if after<0{return Err(fail(format!("第 {} 条指令运行栈下溢",pc+1)))}
         match op{
             "HALT"=>{if pc+1!=code.len()||after!=0{return Err(fail("HALT 必须在末尾且栈为空"))}}
@@ -358,6 +373,21 @@ mod tests{
  }
  #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
  #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));assert_eq!(numeric(VmValue::Integer(17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(2));assert_eq!(numeric(VmValue::Integer(-17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(3));assert!(numeric(VmValue::Integer(1),VmValue::Integer(0),"MOD").is_err());}
+ #[test]fn rejects_unrepresentable_make_list_stack_effect(){
+   let code=vec![
+     row(vec![s("MAKE_LIST"),Value::from(u64::MAX)]),
+     row(vec![s("HALT")])
+   ];
+   assert!(validate(&code).unwrap_err().0.contains("MAKE_LIST"));
+ }
+ #[test]fn rejects_jump_target_outside_platform_range(){
+   let code=vec![
+     row(vec![s("JUMP"),Value::from(u64::MAX)]),
+     row(vec![s("HALT")])
+   ];
+   assert!(validate(&code).is_err());
+ }
+
  #[test]fn function_call_returns_value(){
    let p=vec![row(vec![s("JUMP"),Value::from(5)]),row(vec![s("PUSH_CONST"),Value::from(7)]),row(vec![s("RETURN")]),row(vec![s("HALT")]),row(vec![s("HALT")]),row(vec![s("CALL"),Value::from(1),Value::Array(vec![])]),row(vec![s("STORE_NAME"),s("结果")]),row(vec![s("HALT")])];
    let result=execute(&p).unwrap();assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));
