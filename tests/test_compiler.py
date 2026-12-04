@@ -36,7 +36,7 @@ class CompilerTests(unittest.TestCase):
             compiler.compile_source("显示(空 < 空)")
 
     def test_loop_control_keywords_compile(self):
-        source = "循环 (假) {\\n继续\\n跳出\\n}"
+        source = "循环 (假) {\n继续\n跳出\n}"
         generated = compiler.compile_source(source)
         compile(generated, "<zhong>", "exec")
         self.assertIn("continue", generated)

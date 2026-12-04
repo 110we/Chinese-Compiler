@@ -101,21 +101,21 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_break_and_continue_in_while_loop(self):
         source = (
-            "变量 i = 0\\n"
-            "变量 total = 0\\n"
-            "循环 (i < 5) {\\n"
-            "i = i + 1\\n"
-            "若 (i == 2) {\\n继续\\n}\\n"
-            "若 (i == 4) {\\n跳出\\n}\\n"
-            "total = total + i\\n"
-            "}\\n"
-            "显示(total)\\n"
+            "变量 i = 0\n"
+            "变量 total = 0\n"
+            "循环 (i < 5) {\n"
+            "i = i + 1\n"
+            "若 (i == 2) {\n继续\n}\n"
+            "若 (i == 4) {\n跳出\n}\n"
+            "total = total + i\n"
+            "}\n"
+            "显示(total)\n"
         )
         output = io.StringIO()
         result = run_source(source, output)
-        self.assertEqual(output.getvalue(), "4\\n")
+        self.assertEqual(output.getvalue(), "4\n")
         self.assertEqual(result["total"], 4)
-        code = compile_bytecode("循环 (假) {\\n继续\\n}")
+        code = compile_bytecode("循环 (假) {\n继续\n}")
         self.assertTrue(any(row[0] == "JUMP" for row in code))
 
     def test_function_call_and_return(self):

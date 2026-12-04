@@ -49,7 +49,7 @@ jobs:
           zhong 运行 examples/null-and-boolean.zhong
           zhong 字节码 examples/null-and-boolean.zhong -o build/null-and-boolean.zhbc.json
           zhong 运行字节码 build/null-and-boolean.zhbc.json
-          printf '变量 i = 0\\n变量 total = 0\\n循环 (i < 5) {\\n i = i + 1\\n 若 (i == 2) { 继续 }\\n 若 (i == 4) { 跳出 }\\n total = total + i\\n}\\n显示(total)\\n' > build/loop-control.zhong
+          printf '变量 i = 0\n变量 total = 0\n循环 (i < 5) {\n i = i + 1\n 若 (i == 2) { 继续 }\n 若 (i == 4) { 跳出 }\n total = total + i\n}\n显示(total)\n' > build/loop-control.zhong
           zhong 运行 build/loop-control.zhong
           zhong 字节码 build/loop-control.zhong -o build/loop-control.zhbc.json
           zhong 运行字节码 build/loop-control.zhbc.json
