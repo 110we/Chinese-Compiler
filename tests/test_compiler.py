@@ -319,7 +319,7 @@ class CompilerTests(unittest.TestCase):
     def test_registry_rejects_invalid_keyword_status(self):
         registry = compiler.load_registry()
         registry["keywords"]["显示"]["status"] = "enabled"
-        with self.assertRaisesRegex(compiler.CompileError, "关键字 .* 状态无效"):
+        with self.assertRaisesRegex(compiler.CompileError, "关键字 .*的状态无效"):
             compiler.load_registry_from_data(registry)
 
 
@@ -353,7 +353,7 @@ class CompilerTests(unittest.TestCase):
 
     def test_compiled_string_escapes_execute_as_expected(self):
         self.assertEqual(
-            self.run_compiled('显示("第一行\n第二行")'),
+            self.run_compiled('显示("第一行\\n第二行")'),
             "第一行\n第二行\n",
         )
 
