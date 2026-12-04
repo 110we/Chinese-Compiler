@@ -56,6 +56,7 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
             self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
             self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
+            self.assertEqual(profile["unicode_knowledge"]["normalized_variant_relations"]["kTraditionalVariant"][0]["target_codepoint"], "U+58F9")
             self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
             normalized = profile["unicode_knowledge"]["normalized_structure"]["radical_strokes"][0]
             self.assertEqual(normalized["radical_number"], 1)
@@ -80,6 +81,8 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(linked[0]["pinyin"], "Zhong1 guo2")
             self.assertEqual(linked[0]["definitions"], ["China", "Middle Kingdom"])
             self.assertEqual(linked[0]["license"], "CC BY-SA 4.0")
+            self.assertEqual(profiles["中"]["lexical_meanings"]["dictionary_glosses"], [])
+            self.assertEqual(profiles["国"]["lexical_meanings"]["dictionary_glosses"], [])
             self.assertEqual(profiles["国"]["composition"]["status"], "registered")
             self.assertEqual(profiles["行"]["composition"]["status"], "unreviewed")
 
@@ -99,10 +102,43 @@ class SemanticProfileTests(unittest.TestCase):
             profile = json.loads(output.read_text(encoding="utf-8"))
             composition = profile["composition"]
             self.assertEqual(composition["word_reading_status"], "ambiguous")
+            dictionary_glosses = profile["lexical_meanings"]["dictionary_glosses"]
+            self.assertEqual({item["pinyin"] for item in dictionary_glosses}, {"xing2", "hang2"})
+            self.assertEqual({item["license"] for item in dictionary_glosses}, {"CC BY-SA 4.0"})
             self.assertTrue(composition["requires_context_for_reading"])
             self.assertEqual({item["syllable"] for item in composition["word_readings"]}, {"xing2", "hang2"})
             self.assertTrue(all(item["alignment_status"] == "aligned_by_character_position" for item in composition["word_readings"]))
             self.assertTrue(all(item["position"] == 0 for item in composition["word_readings"]))
+
+    def test_preserves_dictionary_candidates_without_entry_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("行\\n", encoding="utf-8")
+            lexicon = root / "cedict.jsonl"
+            rows = [
+                {"simplified": "行", "traditional": "行", "pinyin": "xing2",
+                 "syllables": ["xing2"], "definitions": ["to walk"],
+                 "source": "test", "license": "CC BY-SA 4.0"},
+                {"simplified": "行", "traditional": "行", "pinyin": "hang2",
+                 "syllables": ["hang2"], "definitions": ["row"],
+                 "source": "test", "license": "CC BY-SA 4.0"},
+            ]
+            lexicon.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+                encoding="utf-8",
+            )
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, lexicon_path=lexicon)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            composition = profile["composition"]
+            self.assertEqual(len(composition["word_readings"]), 2)
+            self.assertEqual(len(composition["dictionary_entries"]), 2)
+            self.assertEqual(
+                {item["pinyin"] for item in profile["lexical_meanings"]["dictionary_glosses"]},
+                {"xing2", "hang2"},
+            )
+            self.assertEqual(composition["word_reading_status"], "ambiguous")
 
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -129,6 +165,8 @@ class SemanticProfileTests(unittest.TestCase):
             ids = profile["unicode_knowledge"]["ideographic_description_sequences"]
             self.assertEqual(ids[0]["ids"], "𠂔")
             self.assertEqual(ids[0]["u_source_id"], "UTC-00005")
+            self.assertEqual(ids[0]["parsed_structure"]["status"], "parsed_basic_grammar")
+            self.assertEqual(ids[0]["parsed_structure"]["component_count"], 1)
             self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
 
 

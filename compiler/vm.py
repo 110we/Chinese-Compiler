@@ -21,6 +21,19 @@ def display_value(value: object) -> str:
         return "[" + ", ".join(display_value(item) for item in value) + "]"
     return str(value)
 
+def values_equal(left: object, right: object) -> bool:
+    """匹配 Rust VM：布尔值不等同于整数，数字跨整数/小数类型比较。"""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            values_equal(a, b) for a, b in zip(left, right)
+        )
+    return type(left) is type(right) and left == right
+
+
 class VirtualMachine:
     def __init__(self, output: TextIO | None = None):
         self.output=output or sys.stdout
@@ -30,6 +43,11 @@ class VirtualMachine:
         self.frames=[]
 
     def execute(self, program: list[list[object]]) -> dict[str,object]:
+        # 每次执行都是独立程序实例，不能泄漏上一次的栈、全局变量或调用帧。
+        self.stack = []
+        self.globals = {}
+        self.locals = {}
+        self.frames = []
         _validate_instructions(program)
         pc=0
         while pc<len(program):
@@ -75,9 +93,15 @@ class VirtualMachine:
             elif op in {"ADD","SUB","MUL","DIV","MOD"}:
                 right,left=self._pop(op),self._pop(op)
                 if op=="ADD":
-                    if type(left) is type(right) and (isinstance(left,str) or (isinstance(left,(int,float)) and not isinstance(left,bool))):
-                        result=left+right
-                    else: raise VMError("加法两侧必须同为数字或字符串")
+                    if isinstance(left, str) and isinstance(right, str):
+                        result = left + right
+                    elif (
+                        isinstance(left, (int, float)) and not isinstance(left, bool)
+                        and isinstance(right, (int, float)) and not isinstance(right, bool)
+                    ):
+                        result = left + right
+                    else:
+                        raise VMError("加法两侧必须同为数字或字符串")
                 else:
                     if isinstance(left,bool) or isinstance(right,bool) or not isinstance(left,(int,float)) or not isinstance(right,(int,float)):
                         raise VMError(f"{op} 只支持数字")
@@ -96,8 +120,8 @@ class VirtualMachine:
                 if op in {"LT","LE","GT","GE"}:
                     if isinstance(left,bool) or isinstance(right,bool) or not isinstance(left,(int,float)) or not isinstance(right,(int,float)):
                         raise VMError("大小比较只支持数字")
-                if op=="EQ": result=left==right
-                elif op=="NE": result=left!=right
+                if op=="EQ": result=values_equal(left, right)
+                elif op=="NE": result=not values_equal(left, right)
                 elif op=="LT": result=left<right
                 elif op=="LE": result=left<=right
                 elif op=="GT": result=left>right

@@ -25,6 +25,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: 检查运行环境
         run: python -m compiler.cli 环境
+      - name: Python 语法检查与语义档案 Schema 检查
+        run: |
+          python -m compileall -q compiler tests
+          python -c "import json; json.load(open('data/semantics/semantic_profile.schema.json', encoding='utf-8'))"
       - name: 单元测试
         run: python -m unittest discover -s tests -v
       - name: 安装并验证命令入口
@@ -38,6 +42,7 @@ jobs:
           zhong 编码库 解码 HZ_4E2D
       - name: 编译示例
         run: |
+          python -c "from pathlib import Path; Path('build').mkdir(exist_ok=True)"
           python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
           python build/hello.py
           zhong 运行 examples/unary-and-assignment.zhong
@@ -49,7 +54,7 @@ jobs:
           zhong 运行 examples/null-and-boolean.zhong
           zhong 字节码 examples/null-and-boolean.zhong -o build/null-and-boolean.zhbc.json
           zhong 运行字节码 build/null-and-boolean.zhbc.json
-          printf '变量 i = 0\n变量 total = 0\n循环 (i < 5) {\n i = i + 1\n 若 (i == 2) {\n 继续\n }\n 若 (i == 4) {\n 跳出\n }\n total = total + i\n}\n显示(total)\n' > build/loop-control.zhong
+          python -c "from pathlib import Path; Path('build/loop-control.zhong').write_text('变量 i = 0\\n变量 total = 0\\n循环 (i < 5) {\\n i = i + 1\\n 若 (i == 2) {\\n 继续\\n }\\n 若 (i == 4) {\\n 跳出\\n }\\n total = total + i\\n}\\n显示(total)\\n', encoding='utf-8')"
           zhong 运行 build/loop-control.zhong
           zhong 字节码 build/loop-control.zhong -o build/loop-control.zhbc.json
           zhong 运行字节码 build/loop-control.zhbc.json
@@ -97,6 +102,7 @@ jobs:
           print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
           assert count == 101997 and len(slots) == 101997
           PY
+          mkdir -p build
           python -c "import urllib.request; urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip', 'build/Unihan.zip'); urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/USourceData.txt', 'build/USourceData.txt')"
           zhong 字符库 构建 --unihan build/Unihan.zip --usource build/USourceData.txt --输出目录 build/hanzi-library
           python - <<'PY'
@@ -108,10 +114,20 @@ jobs:
           print(f"Unihan source characters: {coverage['unihan_source_characters']}")
           print(f"Characters with pronunciation candidates: {coverage['characters_with_pronunciation_candidates']}")
           print(f"Characters with lexical glosses: {coverage['characters_with_lexical_glosses']}")
+          print(f"Characters with IDS: {coverage['characters_with_ideographic_description_sequences']}")
+          print(f"IDS sequences parsed: {coverage['ids_sequences_parsed']}")
+          print(f"Normalized variant relation records: {coverage['normalized_variant_relation_records']}")
+          print(f"Characters with radical/stroke data: {coverage['characters_with_radical_stroke_records']}")
           assert report["character_count"] == 101997
           assert coverage["unihan_source_characters"] > 0
           assert coverage["characters_with_pronunciation_candidates"] > 0
           assert coverage["characters_with_lexical_glosses"] > 0
+          assert coverage["characters_with_ideographic_description_sequences"] > 0
+          assert coverage["ids_sequences_parsed"] > 0
+          assert coverage["normalized_variant_relation_records"] > 0
+          assert coverage["characters_with_radical_stroke_records"] > 0
+          assert len(report["source_integrity"]["unihan"]["sha256"]) == 64
+          assert len(report["source_integrity"]["usource"]["sha256"]) == 64
           PY
       - name: 保存全量 HZID 编码库
         if: runner.os == 'Linux' && matrix.python-version == '3.12'

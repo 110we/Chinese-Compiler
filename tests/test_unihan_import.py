@@ -9,6 +9,7 @@ from compiler.unihan_import import (
     load_unihan,
     normalize_structure,
     load_usource_ids,
+    normalize_variant_relations,
     write_import_report,
 )
 
@@ -55,6 +56,24 @@ class UnihanImportTests(unittest.TestCase):
         self.assertEqual(parsed[1]["radical_number"], 85)
         self.assertEqual(parsed[1]["residual_strokes"], 3)
 
+
+    def test_normalizes_variant_targets_without_losing_raw_relation(self):
+        properties = {
+            "kTraditionalVariant": [{
+                "value": "U+58F9 U+58F9<kMatthews>",
+                "source": "Unicode Unihan",
+                "version": UNIHAN_VERSION,
+                "source_url": UNIHAN_SOURCE,
+                "property": "kTraditionalVariant",
+            }]
+        }
+        parsed = normalize_variant_relations(properties)
+        self.assertEqual(
+            [item["target_codepoint"] for item in parsed["kTraditionalVariant"]],
+            ["U+58F9", "U+58F9"],
+        )
+        self.assertEqual(parsed["kTraditionalVariant"][1]["raw_token"], "U+58F9<kMatthews>")
+
     def test_reads_unihan_text_files_from_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -66,6 +85,18 @@ class UnihanImportTests(unittest.TestCase):
             )
             records = load_unihan(root)
         self.assertEqual(records["U+4E09"]["kDefinition"][0]["value"], "three")
+
+    def test_reads_nested_unihan_directory_and_utf8_bom(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / "Unihan"
+            nested.mkdir()
+            (nested / "Unihan_Readings.txt").write_text(
+                "\\ufeffU+4E00\\tkMandarin\\tyī\\n",
+                encoding="utf-8",
+            )
+            records = load_unihan(root)
+        self.assertEqual(records["U+4E00"]["kMandarin"][0]["value"], "yī")
 
     def test_reads_unihan_zip_archive(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -115,6 +146,28 @@ class UnihanImportTests(unittest.TestCase):
             source = Path(directory) / "USourceData.txt"
             source.write_text("UTC-00001;ExtB;U+20094\n", encoding="utf-8")
             with self.assertRaises(ValueError):
+                load_usource_ids(source)
+
+
+
+    def test_rejects_invalid_u_source_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "BAD-00001;ExtB;U+20094;4.3;;⿰木本;ABC2;;5;3\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "编号无效"):
+                load_usource_ids(source)
+
+    def test_rejects_non_scalar_u_source_codepoints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "UTC-00001;ExtB;U+110000;4.3;;⿰木本;ABC2;;5;3\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "有效 Unicode 标量值"):
                 load_usource_ids(source)
 
 

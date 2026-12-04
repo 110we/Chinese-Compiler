@@ -151,6 +151,15 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaisesRegex(compiler.CompileError, "逻辑与/或两侧必须为布尔值"):
             compiler.compile_source("显示(真 且 1)")
 
+    def test_forward_function_return_types_are_propagated(self):
+        source = (
+            "函数 A() {\\n返回 B()\\n}\\n"
+            "函数 B() {\\n返回 1\\n}\\n"
+            "显示(A() + \"文字\")"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "加法类型不兼容"):
+            compiler.compile_source(source)
+
     def test_variable_reassignment_is_supported(self):
         generated = compiler.compile_source("变量 数 = 1\n数 = 数 + 1\n显示(数)")
         self.assertIn("数 = (数 + 1)", generated)

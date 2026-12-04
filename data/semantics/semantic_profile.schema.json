@@ -170,6 +170,78 @@
             },
             "additionalProperties": false
           }
+        },
+        "dictionary_glosses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "entry_id",
+              "form",
+              "pinyin",
+              "syllables",
+              "definitions",
+              "source",
+              "source_url",
+              "source_release",
+              "license",
+              "license_url"
+            ],
+            "properties": {
+              "entry_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "form": {
+                "enum": [
+                  "simplified",
+                  "traditional"
+                ]
+              },
+              "pinyin": {
+                "type": "string"
+              },
+              "syllables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "definitions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_release": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license": {
+                "type": "string"
+              },
+              "license_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
@@ -391,9 +463,101 @@
               },
               "source_url": {
                 "type": "string"
+              },
+              "parsed_structure": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "approximate",
+                  "tree",
+                  "component_count",
+                  "operator_count"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "parsed_basic_grammar",
+                      "unparsed"
+                    ]
+                  },
+                  "grammar": {
+                    "type": "string"
+                  },
+                  "grammar_version": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "approximate": {
+                    "type": "boolean"
+                  },
+                  "tree": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/idsNode"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "component_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "operator_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
+          }
+        },
+        "normalized_variant_relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "target_codepoint",
+                "raw_token",
+                "relation",
+                "source",
+                "version",
+                "source_url",
+                "property"
+              ],
+              "properties": {
+                "target_codepoint": {
+                  "type": "string",
+                  "pattern": "^U\\\\+[0-9A-F]{4,6}$"
+                },
+                "raw_token": {
+                  "type": "string"
+                },
+                "relation": {
+                  "type": "string"
+                },
+                "source": {
+                  "const": "Unicode Unihan"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "property": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
           }
         }
       },
@@ -692,6 +856,51 @@
         }
       },
       "additionalProperties": false
+    },
+    "idsNode": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "value",
+            "children"
+          ],
+          "properties": {
+            "type": {
+              "const": "operator"
+            },
+            "value": {
+              "type": "string"
+            },
+            "children": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/idsNode"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     }
   },
   "additionalProperties": false

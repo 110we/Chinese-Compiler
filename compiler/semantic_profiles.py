@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from .character_registry import _read_registry, character_record, iter_hanzi
-from .unihan_import import load_unihan, load_usource_ids, normalize_structure, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
+from .unihan_import import load_unihan, load_usource_ids, normalize_structure, normalize_variant_relations, VARIANT_PROPERTIES, STRUCTURE_PROPERTIES
+from .ids import parse_ids
 from .zhss import load_zhss_registry
 
 PROFILE_VERSION = 1
@@ -23,6 +24,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
     zhss_entries = load_zhss_registry()['entries']
     words_by_character: dict[str, set[str]] = {}
     dictionary_entries_by_character: dict[str, dict[str, dict]] = {}
+    single_character_glosses_by_character: dict[str, dict[tuple, dict]] = {}
     word_readings_by_character: dict[str, dict[tuple, dict]] = {}
     if lexicon_path:
         if not lexicon_path.is_file():
@@ -35,16 +37,31 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                     entry = json.loads(line)
                 except json.JSONDecodeError as exc:
                     raise ValueError(f"词库第 {line_number} 行 JSON 无效：{exc}") from exc
-                words = {entry.get("simplified", ""), entry.get("traditional", "")} - {""}
                 syllables = entry.get("syllables", [])
-                for word, form in ((entry.get("simplified", ""), "simplified"),
-                                   (entry.get("traditional", ""), "traditional")):
+                entry_key = entry.get("entry_id") or json.dumps(
+                    [
+                        entry.get("simplified", ""),
+                        entry.get("traditional", ""),
+                        entry.get("pinyin", ""),
+                        entry.get("definitions", []),
+                    ],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                forms = []
+                simplified = entry.get("simplified", "")
+                traditional = entry.get("traditional", "")
+                if simplified:
+                    forms.append((simplified, "simplified"))
+                if traditional and traditional != simplified:
+                    forms.append((traditional, "traditional"))
+                for word, form in forms:
                     if not word:
                         continue
                     aligned = len(word) == len(syllables)
                     for position, character in enumerate(word):
                         words_by_character.setdefault(character, set()).add(word)
-                        dictionary_entries_by_character.setdefault(character, {})[entry.get("entry_id", word)] = {
+                        dictionary_entries_by_character.setdefault(character, {})[entry_key] = {
                             "entry_id": entry.get("entry_id"),
                             "simplified": entry.get("simplified", ""),
                             "traditional": entry.get("traditional", ""),
@@ -57,6 +74,21 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                             "license": entry.get("license", "CC BY-SA 4.0"),
                             "license_url": entry.get("license_url"),
                         }
+                        if len(word) == 1:
+                            gloss = {
+                                "entry_id": entry.get("entry_id"),
+                                "form": form,
+                                "pinyin": entry.get("pinyin", ""),
+                                "syllables": syllables,
+                                "definitions": entry.get("definitions", []),
+                                "source": entry.get("source", "CC-CEDICT"),
+                                "source_url": entry.get("source_url"),
+                                "source_release": entry.get("source_release"),
+                                "license": entry.get("license", "CC BY-SA 4.0"),
+                                "license_url": entry.get("license_url"),
+                            }
+                            gloss_key = (entry_key, form, gloss["pinyin"])
+                            single_character_glosses_by_character.setdefault(character, {})[gloss_key] = gloss
                         reading = {
                             "word": word,
                             "form": form,
@@ -71,7 +103,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                             "license": entry.get("license", "CC BY-SA 4.0"),
                             "license_url": entry.get("license_url"),
                         }
-                        key = (reading["word"], reading["form"], position, reading["entry_id"])
+                        key = (reading["word"], reading["form"], position, entry_key, reading["pinyin"])
                         word_readings_by_character.setdefault(character, {})[key] = reading
     zhss_by_character: dict[str, list[dict]] = {}
     for entry in zhss_entries:
@@ -82,7 +114,10 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
         for character in iter_hanzi(hanzi_path):
             record = character_record(character, registry)
             properties = unihan.get(record["codepoint"], {})
-            ids_records = usource_ids.get(record["codepoint"], [])
+            ids_records = [
+                {**item, "parsed_structure": parse_ids(item["ids"])}
+                for item in usource_ids.get(record["codepoint"], [])
+            ]
             meanings = record["meaning_options"]
             active = [item for item in meanings if item.get("status") == "active"]
             imported_meanings = properties.get("kDefinition", [])
@@ -109,9 +144,13 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                               ("project_registry" if record["reading_options"] else None),
                 },
                 "lexical_meanings": {
-                    "status": "registered" if meanings or imported_meanings else "unreviewed",
+                    "status": "registered" if meanings or imported_meanings or single_character_glosses_by_character.get(character) else "unreviewed",
                     "options": meanings,
                     "external_glosses": imported_meanings,
+                    "dictionary_glosses": sorted(
+                        single_character_glosses_by_character.get(character, {}).values(),
+                        key=lambda item: (item["form"], item["pinyin"], item.get("entry_id") or ""),
+                    ),
                     "evidence": imported_meanings,
                 },
                 "programming_semantics": {
@@ -130,6 +169,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 "unicode_knowledge": {
                     "status": "registered" if any(prop in properties for prop in VARIANT_PROPERTIES | STRUCTURE_PROPERTIES) or ids_records else "unreviewed",
                     "variant_relations": {prop: properties[prop] for prop in sorted(VARIANT_PROPERTIES) if prop in properties},
+                    "normalized_variant_relations": normalize_variant_relations(properties),
                     "structure": {prop: properties[prop] for prop in sorted(STRUCTURE_PROPERTIES) if prop in properties},
                     "normalized_structure": normalize_structure(properties),
                     "ideographic_description_sequences": ids_records,

@@ -63,6 +63,37 @@ class VirtualMachineTests(unittest.TestCase):
         run_source("显示(2 + 3 * 4)\n显示((2 + 3) * 4)\n显示(20 - 6 / 2)\n", output)
         self.assertEqual(output.getvalue(), "14\n20\n17.0\n")
 
+    def test_mixed_integer_float_addition_matches_rust_vm(self):
+        output = io.StringIO()
+        run_source("显示(1 + 2.5)\\n显示(2.5 + 1)\\n", output)
+        self.assertEqual(output.getvalue(), "3.5\\n3.5\\n")
+
+    def test_mixed_numeric_comparisons_preserve_integer_precision(self):
+        output = io.StringIO()
+        run_source(
+            "显示(1 == 1.0)\\n显示(9007199254740993 > 9007199254740992.0)\\n",
+            output,
+        )
+        self.assertEqual(output.getvalue(), "真\\n真\\n")
+
+    def test_boolean_and_integer_are_not_equal_in_raw_bytecode(self):
+        vm = VirtualMachine(io.StringIO())
+        result = vm.execute([
+            ["PUSH_CONST", True], ["PUSH_CONST", 1], ["EQ"],
+            ["STORE_NAME", "result"], ["HALT"],
+        ])
+        self.assertIs(result["result"], False)
+
+    def test_nested_numeric_list_equality_matches_rust_vm(self):
+        vm = VirtualMachine(io.StringIO())
+        result = vm.execute([
+            ["PUSH_CONST", 1], ["MAKE_LIST", 1], ["STORE_NAME", "integers"],
+            ["PUSH_CONST", 1.0], ["MAKE_LIST", 1], ["STORE_NAME", "floats"],
+            ["LOAD_NAME", "integers"], ["LOAD_NAME", "floats"], ["EQ"],
+            ["STORE_NAME", "equal"], ["HALT"],
+        ])
+        self.assertIs(result["equal"], True)
+
     def test_modulo_executes_and_preserves_integer_result(self):
         output = io.StringIO()
         run_source("显示(17 % 5)\n显示(-17 % 5)\n", output)
@@ -145,6 +176,28 @@ class VirtualMachineTests(unittest.TestCase):
     def test_list_assignment_type_mismatch_is_rejected(self):
         with self.assertRaises(CompileError):
             compile_bytecode('变量 数组 = [1, 2]\n数组[0] = "文字"')
+
+    def test_forward_function_calls_execute(self):
+        source = (
+            "函数 先调用() {\\n返回 后定义()\\n}\\n"
+            "函数 后定义() {\\n返回 42\\n}\\n"
+            "显示(先调用())\\n"
+        )
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "42\\n")
+        self.assertIn(["CALL", 1, []], compile_bytecode(source))
+
+    def test_reusing_vm_starts_with_clean_execution_state(self):
+        vm = VirtualMachine(io.StringIO())
+        first = vm.execute([
+            ["PUSH_CONST", 1], ["STORE_NAME", "旧变量"], ["HALT"],
+        ])
+        second = vm.execute([
+            ["PUSH_CONST", 2], ["STORE_NAME", "新变量"], ["HALT"],
+        ])
+        self.assertEqual(first, {"旧变量": 1})
+        self.assertEqual(second, {"新变量": 2})
 
     def test_function_call_and_return(self):
         output = io.StringIO()

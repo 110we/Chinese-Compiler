@@ -20,7 +20,7 @@ fn valid_name(name: &str) -> bool {
 }
 fn parse_constant(v:&Value)->Result<VmValue,VmError>{
     if v.is_null(){return Ok(VmValue::Null)}
-    if let Some(items)=v.as_array(){return Ok(VmValue::List(items.iter().map(parse_constant).collect::<Result<Vec<_>,_>>()?))}
+    if v.is_array(){return Err(fail("PUSH_CONST 常量类型无效"))}
     if let Some(b)=v.as_bool(){return Ok(VmValue::Boolean(b))}
     if let Some(s)=v.as_str(){return Ok(VmValue::String(s.to_owned()))}
     let n=v.as_number().ok_or_else(||fail("PUSH_CONST 常量类型无效"))?;
@@ -117,10 +117,45 @@ fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
     let r=if op=="MOD"&&raw!=0.0&&((raw<0.0)!=(y<0.0)){raw+y}else{raw};
     if !r.is_finite(){return Err(fail("数值运算溢出"))}Ok(VmValue::Number(r))
 }
+fn cmp_integer_float(integer: i128, float: f64) -> std::cmp::Ordering {
+    let lower = i128::MIN as f64;
+    let upper = -(i128::MIN as f64);
+    if float < lower { return std::cmp::Ordering::Greater; }
+    if float >= upper { return std::cmp::Ordering::Less; }
+    let truncated = float as i128;
+    match integer.cmp(&truncated) {
+        std::cmp::Ordering::Equal if float.fract() > 0.0 => std::cmp::Ordering::Less,
+        std::cmp::Ordering::Equal if float.fract() < 0.0 => std::cmp::Ordering::Greater,
+        other => other,
+    }
+}
+fn values_equal(a:&VmValue,b:&VmValue)->bool{
+    match (a,b) {
+        (VmValue::Integer(x),VmValue::Number(y)) => cmp_integer_float(*x,*y).is_eq(),
+        (VmValue::Number(x),VmValue::Integer(y)) => cmp_integer_float(*y,*x).is_eq(),
+        (VmValue::List(xs),VmValue::List(ys)) =>
+            xs.len()==ys.len() && xs.iter().zip(ys.iter()).all(|(x,y)|values_equal(x,y)),
+        _ => a==b,
+    }
+}
 fn compare(a:&VmValue,b:&VmValue,op:&str)->Result<bool,VmError>{
-    if op=="EQ"{return Ok(a==b)} if op=="NE"{return Ok(a!=b)}
-    let (x,y)=match(a,b){(VmValue::Integer(x),VmValue::Integer(y))=>(*x as f64,*y as f64),(VmValue::Integer(x),VmValue::Number(y))=>(*x as f64,*y),(VmValue::Number(x),VmValue::Integer(y))=>(*x,*y as f64),(VmValue::Number(x),VmValue::Number(y))=>(*x,*y),_=>return Err(fail("大小比较只支持数字"))};
-    Ok(match op{"LT"=>x<y,"LE"=>x<=y,"GT"=>x>y,"GE"=>x>=y,_=>false})
+    let ordering = match (a,b) {
+        (VmValue::Integer(x),VmValue::Integer(y)) => Some(x.cmp(y)),
+        (VmValue::Integer(x),VmValue::Number(y)) => Some(cmp_integer_float(*x,*y)),
+        (VmValue::Number(x),VmValue::Integer(y)) => Some(cmp_integer_float(*y,*x).reverse()),
+        (VmValue::Number(x),VmValue::Number(y)) => x.partial_cmp(y),
+        _ => None,
+    };
+    if op=="EQ" || op=="NE" {
+        let equal = values_equal(a,b);
+        return Ok(if op=="EQ" { equal } else { !equal });
+    }
+    let order = ordering.ok_or_else(||fail("大小比较只支持数字"))?;
+    Ok(match op {
+        "LT"=>order.is_lt(), "LE"=>!order.is_gt(),
+        "GT"=>order.is_gt(), "GE"=>!order.is_lt(),
+        _=>false,
+    })
 }
 fn execute(code:&[Instruction])->Result<HashMap<String,VmValue>,VmError>{
     validate(code)?;let mut stack:Vec<VmValue>=Vec::new();let mut globals=HashMap::new();let mut locals=HashMap::new();let mut frames:Vec<Frame>=Vec::new();let mut pc=0usize;
@@ -215,6 +250,25 @@ mod tests{
    let result=execute(&p).unwrap();
    assert_eq!(result.get("负数"),Some(&VmValue::Integer(-3)));
    assert_eq!(result.get("取反"),Some(&VmValue::Boolean(true)));
+ }
+ #[test]fn mixed_numeric_comparisons_match_python_exactly(){
+   assert!(compare(&VmValue::Integer(1),&VmValue::Number(1.0),"EQ").unwrap());
+   assert!(compare(&VmValue::Integer(1),&VmValue::Number(1.5),"LT").unwrap());
+   assert!(compare(&VmValue::Integer(9007199254740993),&VmValue::Number(9007199254740992.0),"GT").unwrap());
+ }
+ #[test]fn compound_push_constants_are_rejected(){
+   let value=Value::Array(vec![Value::from(1)]);
+   assert!(parse_constant(&value).is_err());
+ }
+ #[test]fn boolean_is_not_equal_to_integer_and_lists_compare_numeric_values(){
+   assert!(!values_equal(&VmValue::Boolean(true),&VmValue::Integer(1)));
+   assert!(values_equal(
+     &VmValue::List(vec![VmValue::Integer(1)]),
+     &VmValue::List(vec![VmValue::Number(1.0)])
+   ));
+ }
+ #[test]fn mixed_integer_float_addition(){
+   assert_eq!(add(VmValue::Integer(1),VmValue::Number(2.5)).unwrap(),VmValue::Number(3.5));
  }
  #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
  #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));assert_eq!(numeric(VmValue::Integer(17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(2));assert_eq!(numeric(VmValue::Integer(-17),VmValue::Integer(5),"MOD").unwrap(),VmValue::Integer(3));assert!(numeric(VmValue::Integer(1),VmValue::Integer(0),"MOD").is_err());}

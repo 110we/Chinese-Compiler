@@ -24,7 +24,7 @@ SUPPORTED_PROPERTIES = MEANING_PROPERTIES | READING_PROPERTIES | KNOWLEDGE_PROPE
 
 def _iter_lines(source: Path) -> Iterable[str]:
     if source.is_dir():
-        for path in sorted(source.glob("Unihan*.txt")):
+        for path in sorted(source.rglob("Unihan*.txt")):
             yield from path.read_text(encoding="utf-8").splitlines()
     elif zipfile.is_zipfile(source):
         with zipfile.ZipFile(source) as archive:
@@ -40,7 +40,7 @@ def load_unihan(source: Path) -> dict[str, dict[str, list[dict[str, str]]]]:
     """读取 Unihan ZIP、目录或文本文件，按 U+ 码点归档原始属性值。"""
     records: dict[str, dict[str, list[dict[str, str]]]] = {}
     for line in _iter_lines(source):
-        line = line.strip()
+        line = line.lstrip("\ufeff").strip()
         if not line or line.startswith("#"):
             continue
         parts = line.split("\t", 2)
@@ -93,6 +93,35 @@ def normalize_structure(properties: dict[str, list[dict[str, str]]]) -> dict[str
     return normalized
 
 
+
+def normalize_variant_relations(
+    properties: dict[str, list[dict[str, str]]],
+) -> dict[str, list[dict[str, str]]]:
+    """解析 Unihan 异体关系目标码点；原始属性仍由调用方完整保留。"""
+    normalized: dict[str, list[dict[str, str]]] = {}
+    token_pattern = re.compile(r"U\+[0-9A-Fa-f]{4,6}(?:<[^>]*>)?")
+    for prop in sorted(VARIANT_PROPERTIES):
+        for record in properties.get(prop, []):
+            for token in token_pattern.findall(record["value"]):
+                codepoint = token.split("<", 1)[0].upper()
+                try:
+                    scalar = int(codepoint[2:], 16)
+                except ValueError:
+                    continue
+                if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+                    continue
+                normalized.setdefault(prop, []).append({
+                    "target_codepoint": codepoint,
+                    "raw_token": token,
+                    "relation": prop,
+                    "source": record["source"],
+                    "version": record["version"],
+                    "source_url": record["source_url"],
+                    "property": prop,
+                })
+    return normalized
+
+
 def write_import_report(source: Path, output: Path) -> int:
     records = load_unihan(source)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -104,25 +133,30 @@ def write_import_report(source: Path, output: Path) -> int:
 
 USOURCE_VERSION = "18.0.0"
 USOURCE_SOURCE = "https://www.unicode.org/Public/18.0.0/ucd/USourceData.txt"
+USOURCE_ID_PATTERN = re.compile(r"(?:UTC|UCI|UK)-[0-9]{5}")
 
 
 def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
     """导入 Unicode UAX #45 Data45；仅将有编码码点的 IDS 关联到字符。"""
     records: dict[str, list[dict[str, str]]] = {}
     for line_number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
-        line = raw.strip()
+        line = raw.lstrip("\ufeff").strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split(";")
         if len(fields) != 10:
             raise ValueError(f"U-source 第 {line_number} 行字段数应为 10，实际为 {len(fields)}")
         identifier, status, codepoint, radical_strokes, _kangxi, ids, sources, comments, total_strokes, first_stroke = fields
+        if not USOURCE_ID_PATTERN.fullmatch(identifier):
+            raise ValueError(f"U-source 第 {line_number} 行编号无效：{identifier}")
         if not codepoint.startswith("U+") or not ids:
             continue
         try:
-            int(codepoint[2:], 16)
+            scalar = int(codepoint[2:], 16)
         except ValueError as exc:
             raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}") from exc
+        if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+            raise ValueError(f"U-source 第 {line_number} 行不是有效 Unicode 标量值：{codepoint}")
         records.setdefault(codepoint.upper(), []).append({
             "u_source_id": identifier, "status": status, "codepoint": codepoint.upper(),
             "radical_strokes": radical_strokes, "ids": ids, "sources": sources,

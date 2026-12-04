@@ -521,9 +521,18 @@ def check_types(nodes):
                     action = "跳出" if st.kind == "break" else "继续"
                     raise CompileError(f"{action}只能出现在循环内部")
             elif st.kind=="function": raise CompileError("函数定义只能出现在顶层")
-    for name,fn in funcs.items():
-        block(fn.extra["body"],{p:"any" for p in sig[name]["params"]},True,0)
-        sig[name]["return"]=fn.extra["body"][-1].inferred_type or "any"; fn.inferred_type=sig[name]["return"]
+    # 多轮传播函数返回类型，避免前向调用把已知类型永久降级为 any。
+    for _ in range(len(funcs) + 1):
+        changed = False
+        for name, fn in funcs.items():
+            block(fn.extra["body"], {p: "any" for p in sig[name]["params"]}, True, 0)
+            inferred_return = fn.extra["body"][-1].inferred_type or "any"
+            if inferred_return != sig[name]["return"]:
+                sig[name]["return"] = inferred_return
+                changed = True
+            fn.inferred_type = inferred_return
+        if not changed:
+            break
     block([n for n in nodes if n.kind!="function"],{})
     return {}
 
