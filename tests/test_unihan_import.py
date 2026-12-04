@@ -182,6 +182,20 @@ class UnihanImportTests(unittest.TestCase):
         self.assertEqual(record["related_codepoint"], "U+6291")
         self.assertEqual(record["status"], "Variant")
 
+    def test_preserves_unresolved_u_source_id_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "UTC-00262;UTC-02641;;50.11;;⿱執巾;ABC2;;9;4\n",
+                encoding="utf-8",
+            )
+            records = load_usource_ids(source)
+        unresolved = records["@unresolved"]
+        self.assertEqual(len(unresolved), 1)
+        self.assertEqual(unresolved[0]["u_source_id"], "UTC-00262")
+        self.assertEqual(unresolved[0]["related_u_source_id"], "UTC-02641")
+        self.assertEqual(unresolved[0]["relation_type"], "unresolved_u_source_reference")
+
     def test_rejects_malformed_u_source_row(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "USourceData.txt"

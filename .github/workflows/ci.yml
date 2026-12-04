@@ -117,6 +117,7 @@ jobs:
           print(f"Characters with IDS: {coverage['characters_with_ideographic_description_sequences']}")
           print(f"IDS sequences parsed: {coverage['ids_sequences_parsed']}")
           print(f"Related U-source records: {coverage['related_u_source_records']}")
+          print(f"Unresolved U-source references: {coverage['unresolved_u_source_record_count']}")
           print(f"Normalized variant relation records: {coverage['normalized_variant_relation_records']}")
           print(f"Characters with radical/stroke data: {coverage['characters_with_radical_stroke_records']}")
           assert report["character_count"] == 101997

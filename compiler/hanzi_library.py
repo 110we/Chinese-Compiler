@@ -214,10 +214,13 @@ def build_hanzi_library(
 
     unihan_characters = len(load_unihan(unihan_path)) if unihan_path else 0
     usource_records = load_usource_ids(usource_path) if usource_path else {}
+    unresolved_u_source_records = usource_records.get("@unresolved", [])
     usource_characters = sum(
-        1 for items in usource_records.values()
-        if any(not item.get("relation_type") for item in items)
+        1 for codepoint, items in usource_records.items()
+        if codepoint.startswith("U+")
+        and any(not item.get("relation_type") for item in items)
     )
+    related_source_records += len(unresolved_u_source_records)
     report = {
         "library": "Chinese Hanzi Data Library",
         "library_version": "1.0.0",
@@ -243,6 +246,8 @@ def build_hanzi_library(
             "ids_sequences_unparsed": ids_sequences_unparsed,
             "characters_with_related_u_source_records": characters_with_related_source_records,
             "related_u_source_records": related_source_records,
+            "unresolved_u_source_record_count": len(unresolved_u_source_records),
+            "unresolved_u_source_records": unresolved_u_source_records,
             "characters_with_normalized_variant_relations": characters_with_variants,
             "normalized_variant_relation_records": normalized_variant_records,
             "characters_with_radical_stroke_records": characters_with_radical_strokes,

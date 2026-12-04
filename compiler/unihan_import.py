@@ -185,8 +185,9 @@ def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
         elif related_id:
             relation_type = "related_to_u_source_id"
 
-        if codepoints:
-            id_to_codepoints[identifier] = codepoints
+        mapped_codepoints = codepoints or related_codepoints
+        if mapped_codepoints:
+            id_to_codepoints[identifier] = mapped_codepoints
         rows.append({
             "line_number": line_number, "identifier": identifier, "status": status,
             "codepoints": codepoints, "related_codepoints": related_codepoints,
@@ -214,9 +215,24 @@ def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
             if not target_codepoints:
                 target_codepoints = related_codepoints
             if not target_codepoints:
-                raise ValueError(
-                    f"U-source 第 {line_number} 行关联编号无法解析：{target_id or identifier}"
-                )
+                records.setdefault("@unresolved", []).append({
+                    "u_source_id": identifier,
+                    "status": str(row["status"]),
+                    "codepoint": "",
+                    "source_codepoints": [],
+                    "relation_type": "unresolved_u_source_reference",
+                    "related_u_source_id": target_id,
+                    "radical_strokes": str(row["radical_strokes"]),
+                    "ids": ids,
+                    "sources": str(row["sources"]),
+                    "comments": str(row["comments"]),
+                    "total_strokes": str(row["total_strokes"]),
+                    "first_residual_stroke": str(row["first_residual_stroke"]),
+                    "source": "Unicode U-source (UAX #45)",
+                    "version": USOURCE_VERSION,
+                    "source_url": USOURCE_SOURCE,
+                })
+                continue
             codepoints = target_codepoints
         elif relation_type == "related_to_codepoint":
             codepoints = related_codepoints
