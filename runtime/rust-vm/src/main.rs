@@ -323,6 +323,13 @@ mod tests{
    assert!(compare(&VmValue::Integer(1),&VmValue::Number(1.5),"LT").unwrap());
    assert!(compare(&VmValue::Integer(9007199254740993),&VmValue::Number(9007199254740992.0),"GT").unwrap());
  }
+ #[test]fn integer_float_comparison_handles_i128_boundaries(){
+   let upper=-(i128::MIN as f64);
+   assert_eq!(cmp_integer_float(i128::MIN,i128::MIN as f64),std::cmp::Ordering::Equal);
+   assert_eq!(cmp_integer_float(i128::MAX,upper),std::cmp::Ordering::Less);
+   assert_eq!(cmp_integer_float(0,-0.5),std::cmp::Ordering::Greater);
+   assert_eq!(cmp_integer_float(0,0.5),std::cmp::Ordering::Less);
+ }
  #[test]fn rejects_duplicate_call_parameter_names(){
    let code=vec![
      row(vec![s("CALL"),Value::from(2),Value::Array(vec![s("x"),s("x")])]),
