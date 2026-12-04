@@ -76,6 +76,21 @@ class VirtualMachineTests(unittest.TestCase):
         )
         self.assertEqual(output.getvalue(), "真\n真\n")
 
+    def test_integer_float_comparison_handles_i128_boundaries(self):
+        vm = VirtualMachine(io.StringIO())
+        upper = float(1 << 127)
+        result = vm.execute([
+            ["PUSH_CONST", (1 << 127) - 1],
+            ["PUSH_CONST", upper],
+            ["LT"], ["STORE_NAME", "below"],
+            ["PUSH_CONST", 0],
+            ["PUSH_CONST", -0.5],
+            ["GT"], ["STORE_NAME", "above"],
+            ["HALT"],
+        ])
+        self.assertIs(result["below"], True)
+        self.assertIs(result["above"], True)
+
     def test_boolean_and_integer_are_not_equal_in_raw_bytecode(self):
         vm = VirtualMachine(io.StringIO())
         result = vm.execute([
