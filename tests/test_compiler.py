@@ -386,7 +386,7 @@ class CompilerTests(unittest.TestCase):
     def test_function_rejects_inconsistent_return_types_across_branches(self):
         source = (
             "函数 取值(条件) {\n"
-            "如果 (条件) {\n返回 \"文本\"\n}\n"
+            "若 (条件) {\n返回 \"文本\"\n}\n"
             "返回 1\n"
             "}\n"
             "显示(取值(真))"
@@ -397,7 +397,7 @@ class CompilerTests(unittest.TestCase):
     def test_function_allows_compatible_numeric_return_types(self):
         source = (
             "函数 取值(条件) {\n"
-            "如果 (条件) {\n返回 1\n}\n"
+            "若 (条件) {\n返回 1\n}\n"
             "返回 2.5\n"
             "}\n"
             "显示(取值(真))"
