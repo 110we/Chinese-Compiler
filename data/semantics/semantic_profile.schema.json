@@ -522,6 +522,20 @@
                   "pattern": "^U\\\\+[0-9A-F]{4,6}$"
                 },
                 "uniqueItems": true
+              },
+              "relation_type": {
+                "enum": [
+                  "related_to_u_source_id",
+                  "related_to_codepoint"
+                ]
+              },
+              "related_u_source_id": {
+                "type": "string",
+                "pattern": "^(UTC|UCI|UK)-[0-9]{5}$"
+              },
+              "related_codepoint": {
+                "type": "string",
+                "pattern": "^U\\\\+[0-9A-F]{4,6}$"
               }
             },
             "additionalProperties": false

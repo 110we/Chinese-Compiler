@@ -114,10 +114,20 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
         for character in iter_hanzi(hanzi_path):
             record = character_record(character, registry)
             properties = unihan.get(record["codepoint"], {})
-            ids_records = [
-                {**item, "parsed_structure": parse_ids(item["ids"])}
-                for item in usource_ids.get(record["codepoint"], [])
-            ]
+            ids_records = []
+            for item in usource_ids.get(record["codepoint"], []):
+                if item.get("relation_type") == "related_to_u_source_id":
+                    parsed_structure = {
+                        "status": "unparsed",
+                        "reason": "related_source_entry",
+                        "approximate": False,
+                        "tree": None,
+                        "component_count": 0,
+                        "operator_count": 0,
+                    }
+                else:
+                    parsed_structure = parse_ids(item["ids"])
+                ids_records.append({**item, "parsed_structure": parsed_structure})
             meanings = record["meaning_options"]
             active = [item for item in meanings if item.get("status") == "active"]
             imported_meanings = properties.get("kDefinition", [])

@@ -136,6 +136,8 @@ def build_hanzi_library(
     characters_with_parsed_ids = 0
     ids_sequences_parsed = 0
     ids_sequences_unparsed = 0
+    characters_with_related_source_records = 0
+    related_source_records = 0
     characters_with_variants = 0
     normalized_variant_records = 0
     characters_with_radical_strokes = 0
@@ -184,16 +186,21 @@ def build_hanzi_library(
             programming_semantics += 1
         unicode_knowledge = profile.get("unicode_knowledge", {})
         ids_records = unicode_knowledge.get("ideographic_description_sequences", [])
-        if ids_records:
+        canonical_ids = [item for item in ids_records if not item.get("relation_type")]
+        related_ids = [item for item in ids_records if item.get("relation_type")]
+        if canonical_ids:
             characters_with_ids += 1
-        for ids_record in ids_records:
+        if related_ids:
+            characters_with_related_source_records += 1
+            related_source_records += len(related_ids)
+        for ids_record in canonical_ids:
             parsed = ids_record.get("parsed_structure", {})
             if parsed.get("status") == "parsed_basic_grammar":
                 ids_sequences_parsed += 1
             else:
                 ids_sequences_unparsed += 1
         if any(item.get("parsed_structure", {}).get("status") == "parsed_basic_grammar"
-               for item in ids_records):
+               for item in canonical_ids):
             characters_with_parsed_ids += 1
         variant_relations = unicode_knowledge.get("normalized_variant_relations", {})
         if variant_relations:
@@ -206,7 +213,11 @@ def build_hanzi_library(
             characters_with_total_strokes += 1
 
     unihan_characters = len(load_unihan(unihan_path)) if unihan_path else 0
-    usource_characters = len(load_usource_ids(usource_path)) if usource_path else 0
+    usource_records = load_usource_ids(usource_path) if usource_path else {}
+    usource_characters = sum(
+        1 for items in usource_records.values()
+        if any(not item.get("relation_type") for item in items)
+    )
     report = {
         "library": "Chinese Hanzi Data Library",
         "library_version": "1.0.0",
@@ -230,6 +241,8 @@ def build_hanzi_library(
             "characters_with_parsed_ideographic_description_sequences": characters_with_parsed_ids,
             "ids_sequences_parsed": ids_sequences_parsed,
             "ids_sequences_unparsed": ids_sequences_unparsed,
+            "characters_with_related_u_source_records": characters_with_related_source_records,
+            "related_u_source_records": related_source_records,
             "characters_with_normalized_variant_relations": characters_with_variants,
             "normalized_variant_relation_records": normalized_variant_records,
             "characters_with_radical_stroke_records": characters_with_radical_strokes,

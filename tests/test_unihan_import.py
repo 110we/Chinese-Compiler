@@ -154,6 +154,34 @@ class UnihanImportTests(unittest.TestCase):
             self.assertEqual(items[0]["codepoint"], codepoint)
             self.assertEqual(items[0]["source_codepoints"], ["U+3696", "U+209F5", "U+21605"])
 
+    def test_preserves_rejected_records_linked_to_another_u_source_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "UTC-03214;ExtJ;U+33143;162.36;;⿺辶⿳⿲日日日⿲日日日⿲日日日;ABC2;;39;2\n"
+                "UTC-03220;Rejected;UTC-03214;162.35;;⿺辶⿳⿲日日日⿲日日日⿲日日巾;ABC2;;38;2\n",
+                encoding="utf-8",
+            )
+            records = load_usource_ids(source)
+        self.assertEqual(len(records["U+33143"]), 2)
+        related = records["U+33143"][1]
+        self.assertEqual(related["relation_type"], "related_to_u_source_id")
+        self.assertEqual(related["related_u_source_id"], "UTC-03214")
+        self.assertEqual(related["status"], "Rejected")
+
+    def test_marks_variant_status_as_related_not_canonical_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "UTC-00088;Variant;U+6291;64.6;;⿰扌𢑏;ABC2;;7;3\n",
+                encoding="utf-8",
+            )
+            records = load_usource_ids(source)
+        record = records["U+6291"][0]
+        self.assertEqual(record["relation_type"], "related_to_codepoint")
+        self.assertEqual(record["related_codepoint"], "U+6291")
+        self.assertEqual(record["status"], "Variant")
+
     def test_rejects_malformed_u_source_row(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "USourceData.txt"

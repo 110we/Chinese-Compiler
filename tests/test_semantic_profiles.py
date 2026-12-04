@@ -140,6 +140,24 @@ class SemanticProfileTests(unittest.TestCase):
             )
             self.assertEqual(composition["word_reading_status"], "ambiguous")
 
+    def test_related_u_source_records_are_not_parsed_as_canonical_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("抑\n", encoding="utf-8")
+            usource = root / "USourceData.txt"
+            usource.write_text(
+                "UTC-00088;Variant;U+6291;64.6;;⿰扌𢑏;ABC2;;7;3\n",
+                encoding="utf-8",
+            )
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, usource_path=usource)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+        item = profile["unicode_knowledge"]["ideographic_description_sequences"][0]
+        self.assertEqual(item["relation_type"], "related_to_codepoint")
+        self.assertEqual(item["parsed_structure"]["status"], "unparsed")
+        self.assertEqual(item["parsed_structure"]["reason"], "related_source_entry")
+
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

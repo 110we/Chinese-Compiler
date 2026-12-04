@@ -137,8 +137,10 @@ USOURCE_ID_PATTERN = re.compile(r"(?:UTC|UCI|UK)-[0-9]{5}")
 
 
 def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
-    """导入 Unicode UAX #45 Data45；一条来源记录可关联多个已编码码点。"""
-    records: dict[str, list[dict[str, str]]] = {}
+    """导入 Unicode UAX #45 Data45，并解析多码点、变体及关联编号。"""
+    rows: list[dict[str, object]] = []
+    id_to_codepoints: dict[str, list[str]] = {}
+
     for line_number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.lstrip("\ufeff").strip()
         if not line or line.startswith("#"):
@@ -149,28 +151,100 @@ def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
         identifier, status, codepoint_field, radical_strokes, _kangxi, ids, sources, comments, total_strokes, first_stroke = fields
         if not USOURCE_ID_PATTERN.fullmatch(identifier):
             raise ValueError(f"U-source 第 {line_number} 行编号无效：{identifier}")
-        if not codepoint_field.strip() or not ids:
+
+        codepoints: list[str] = []
+        related_id: str | None = None
+        if codepoint_field.strip().startswith("U+"):
+            for token in codepoint_field.split():
+                if not token.startswith("U+"):
+                    raise ValueError(f"U-source 第 {line_number} 行码点无效：{token}")
+                try:
+                    scalar = int(token[2:], 16)
+                except ValueError as exc:
+                    raise ValueError(f"U-source 第 {line_number} 行码点无效：{token}") from exc
+                if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+                    raise ValueError(f"U-source 第 {line_number} 行不是有效 Unicode 标量值：{token}")
+                codepoints.append(token.upper())
+            codepoints = sorted(set(codepoints), key=lambda value: int(value[2:], 16))
+        elif USOURCE_ID_PATTERN.fullmatch(codepoint_field.strip()):
+            related_id = codepoint_field.strip()
+        elif codepoint_field.strip():
+            raise ValueError(f"U-source 第 {line_number} 行码点或关联编号无效：{codepoint_field}")
+
+        relation_type: str | None = None
+        related_codepoints: list[str] = []
+        if status in {"Variant", "Rejected"}:
+            relation_type = "related_to_u_source_id" if related_id else "related_to_codepoint"
+            related_codepoints = codepoints
+            codepoints = []
+        elif USOURCE_ID_PATTERN.fullmatch(status):
+            relation_type = "related_to_u_source_id"
+            related_id = status
+            related_codepoints = codepoints
+            codepoints = []
+        elif related_id:
+            relation_type = "related_to_u_source_id"
+
+        if codepoints:
+            id_to_codepoints[identifier] = codepoints
+        rows.append({
+            "line_number": line_number, "identifier": identifier, "status": status,
+            "codepoints": codepoints, "related_codepoints": related_codepoints,
+            "related_id": related_id, "relation_type": relation_type,
+            "radical_strokes": radical_strokes, "ids": ids, "sources": sources,
+            "comments": comments, "total_strokes": total_strokes,
+            "first_residual_stroke": first_stroke,
+        })
+
+    records: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        ids = str(row["ids"])
+        if not ids:
             continue
-        normalized_codepoints: list[str] = []
-        for codepoint in codepoint_field.split():
-            if not codepoint.startswith("U+"):
-                raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}")
-            try:
-                scalar = int(codepoint[2:], 16)
-            except ValueError as exc:
-                raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}") from exc
-            if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
-                raise ValueError(f"U-source 第 {line_number} 行不是有效 Unicode 标量值：{codepoint}")
-            normalized_codepoints.append(codepoint.upper())
-        source_codepoints = sorted(set(normalized_codepoints), key=lambda value: int(value[2:], 16))
-        for codepoint in source_codepoints:
-            records.setdefault(codepoint, []).append({
-                "u_source_id": identifier, "status": status, "codepoint": codepoint,
-                "source_codepoints": source_codepoints,
-                "radical_strokes": radical_strokes, "ids": ids, "sources": sources,
-                "comments": comments, "total_strokes": total_strokes,
-                "first_residual_stroke": first_stroke,
-                "source": "Unicode U-source (UAX #45)", "version": USOURCE_VERSION,
+        line_number = int(row["line_number"])
+        identifier = str(row["identifier"])
+        codepoints = list(row["codepoints"])
+        related_codepoints = list(row["related_codepoints"])
+        related_id = row["related_id"]
+        relation_type = row["relation_type"]
+
+        if relation_type == "related_to_u_source_id":
+            target_id = str(related_id) if related_id else ""
+            target_codepoints = id_to_codepoints.get(target_id, [])
+            if not target_codepoints:
+                target_codepoints = related_codepoints
+            if not target_codepoints:
+                raise ValueError(
+                    f"U-source 第 {line_number} 行关联编号无法解析：{target_id or identifier}"
+                )
+            codepoints = target_codepoints
+        elif relation_type == "related_to_codepoint":
+            codepoints = related_codepoints
+
+        if not codepoints:
+            # 无 Unicode 码点且无可解析关联的候选/未编码记录，不伪装成已编码字符。
+            continue
+        for codepoint in codepoints:
+            item = {
+                "u_source_id": identifier,
+                "status": str(row["status"]),
+                "codepoint": codepoint,
+                "source_codepoints": codepoints,
+                "radical_strokes": str(row["radical_strokes"]),
+                "ids": ids,
+                "sources": str(row["sources"]),
+                "comments": str(row["comments"]),
+                "total_strokes": str(row["total_strokes"]),
+                "first_residual_stroke": str(row["first_residual_stroke"]),
+                "source": "Unicode U-source (UAX #45)",
+                "version": USOURCE_VERSION,
                 "source_url": USOURCE_SOURCE,
-            })
+            }
+            if relation_type:
+                item["relation_type"] = str(relation_type)
+                if related_id:
+                    item["related_u_source_id"] = str(related_id)
+                if relation_type == "related_to_codepoint":
+                    item["related_codepoint"] = codepoint
+            records.setdefault(codepoint, []).append(item)
     return records

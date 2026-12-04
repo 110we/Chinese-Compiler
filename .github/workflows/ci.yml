@@ -116,6 +116,7 @@ jobs:
           print(f"Characters with lexical glosses: {coverage['characters_with_lexical_glosses']}")
           print(f"Characters with IDS: {coverage['characters_with_ideographic_description_sequences']}")
           print(f"IDS sequences parsed: {coverage['ids_sequences_parsed']}")
+          print(f"Related U-source records: {coverage['related_u_source_records']}")
           print(f"Normalized variant relation records: {coverage['normalized_variant_relation_records']}")
           print(f"Characters with radical/stroke data: {coverage['characters_with_radical_stroke_records']}")
           assert report["character_count"] == 101997
@@ -124,6 +125,7 @@ jobs:
           assert coverage["characters_with_lexical_glosses"] > 0
           assert coverage["characters_with_ideographic_description_sequences"] > 0
           assert coverage["ids_sequences_parsed"] > 0
+          assert coverage["related_u_source_records"] > 0
           assert coverage["normalized_variant_relation_records"] > 0
           assert coverage["characters_with_radical_stroke_records"] > 0
           assert len(report["source_integrity"]["unihan"]["sha256"]) == 64
