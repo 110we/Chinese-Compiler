@@ -97,8 +97,8 @@ jobs:
           print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
           assert count == 101997 and len(slots) == 101997
           PY
-          python -c "import urllib.request; urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip', 'build/Unihan.zip')"
-          zhong 字符库 构建 --unihan build/Unihan.zip --输出目录 build/hanzi-library
+          python -c "import urllib.request; urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip', 'build/Unihan.zip'); urllib.request.urlretrieve('https://www.unicode.org/Public/18.0.0/ucd/USourceData.txt', 'build/USourceData.txt')"
+          zhong 字符库 构建 --unihan build/Unihan.zip --usource build/USourceData.txt --输出目录 build/hanzi-library
           python - <<'PY'
           import json
           from pathlib import Path
