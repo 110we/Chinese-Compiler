@@ -17,12 +17,12 @@ SPEC.loader.exec_module(compiler)
 class CompilerTests(unittest.TestCase):
     def test_compile_display(self):
         result = compiler.compile_source('显示("你好")')
-        self.assertIn('print(\'你好\')', result)
+        self.assertIn('__zh_builtins.print(\'你好\')', result)
 
     def test_compile_variable_and_concat(self):
         result = compiler.compile_source('变量 名称 = "世界"\n显示("你好，" + 名称)')
         self.assertIn("名称 = '世界'", result)
-        self.assertIn("print(('你好，' + 名称))", result)
+        self.assertIn("__zh_builtins.print(('你好，' + 名称))", result)
 
     def test_null_literal_has_ast_type_and_compiles(self):
         ast = compiler.Parser(compiler.tokenize("显示(空)")).parse()
@@ -30,7 +30,7 @@ class CompilerTests(unittest.TestCase):
         compiler.check_types(ast)
         self.assertEqual(ast[0].children[0].inferred_type, "null")
         generated = compiler.compile_source("显示(空)")
-        self.assertIn("print(None)", generated)
+        self.assertIn("__zh_builtins.print(None)", generated)
 
     def test_null_only_supports_equality_comparison(self):
         compiler.compile_source("显示(空 == 空)")
@@ -43,7 +43,7 @@ class CompilerTests(unittest.TestCase):
         compile(generated, "<zhong>", "exec")
         self.assertIn("数组 = [1, 2, 3]", generated)
         self.assertIn("数组[1] = 8", generated)
-        self.assertIn("print(数组[1])", generated)
+        self.assertIn("__zh_builtins.print(数组[1])", generated)
 
     def test_list_ast_has_stable_type_ids(self):
         ast = compiler.Parser(compiler.tokenize("变量 数组 = [[1], [2]]")).parse()
@@ -76,11 +76,11 @@ class CompilerTests(unittest.TestCase):
             compiler.compile_source("显示(不存在)")
     def test_grouped_expression(self):
         result = compiler.compile_source('显示(("甲" + "乙"))')
-        self.assertIn("print(('甲' + '乙'))", result)
+        self.assertIn("__zh_builtins.print(('甲' + '乙'))", result)
 
     def test_python_backend_respects_arithmetic_precedence(self):
         result = compiler.compile_source("显示(2 + 3 * 4)")
-        self.assertIn("print((2 + (3 * 4)))", result)
+        self.assertIn("__zh_builtins.print((2 + (3 * 4)))", result)
 
     def test_ast_nodes_receive_stable_ids_and_type_ids(self):
         first = compiler.Parser(compiler.tokenize('变量 数 = 2 + 3\n显示(数)')).parse()
@@ -94,7 +94,7 @@ class CompilerTests(unittest.TestCase):
 
     def test_modulo_expression_compiles_to_python(self):
         generated = compiler.compile_source("显示(17 % 5)")
-        self.assertIn("print((17 % 5))", generated)
+        self.assertIn("__zh_builtins.print((17 % 5))", generated)
 
     def test_static_type_checker_rejects_string_modulo(self):
         with self.assertRaisesRegex(compiler.CompileError, "算术运算只支持数字"):
@@ -132,8 +132,8 @@ class CompilerTests(unittest.TestCase):
     def test_unary_operators_compile(self):
         generated = compiler.compile_source('显示(-3)\n显示(非假)')
         compile(generated, "<zhong>", "exec")
-        self.assertIn("print((-3))", generated)
-        self.assertIn("print((not False))", generated)
+        self.assertIn("__zh_builtins.print((-3))", generated)
+        self.assertIn("__zh_builtins.print((not False))", generated)
 
     def test_unary_minus_rejects_boolean(self):
         with self.assertRaisesRegex(compiler.CompileError, "负号只支持数字"):
@@ -184,9 +184,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_unicode_decimal_digits_are_supported(self):
         generated = compiler.compile_source("显示(１２３)")
-        self.assertIn("print(123)", generated)
+        self.assertIn("__zh_builtins.print(123)", generated)
         generated_arabic = compiler.compile_source("显示(١٢٣)")
-        self.assertIn("print(123)", generated_arabic)
+        self.assertIn("__zh_builtins.print(123)", generated_arabic)
 
     def test_non_decimal_numeric_characters_are_not_misparsed(self):
         with self.assertRaises(compiler.CompileError):
@@ -212,7 +212,7 @@ class CompilerTests(unittest.TestCase):
 
     def test_valid_decimal_literal_is_preserved(self):
         generated = compiler.compile_source("显示(12.50)")
-        self.assertIn("print(12.5)", generated)
+        self.assertIn("__zh_builtins.print(12.5)", generated)
 
     def test_data_resolver_finds_current_source_checkout(self):
         from compiler.paths import resolve_data_file
@@ -270,7 +270,7 @@ class CompilerTests(unittest.TestCase):
             "selection_policy": "explicit",
         }
         result = compiler.compile_source('显("你好")', registry)
-        self.assertIn("print('你好')", result)
+        self.assertIn("__zh_builtins.print('你好')", result)
 
     def test_combined_keyword_uses_longest_match(self):
         tokens = compiler.tokenize('变量名称 = "甲"')
@@ -345,6 +345,18 @@ class CompilerTests(unittest.TestCase):
             exec(compile(generated, "<zhong>", "exec"), {})
         return output.getvalue()
 
+    def test_output_builtin_cannot_be_shadowed_by_user_names(self):
+        self.assertEqual(
+            self.run_compiled("变量 print = 7\n显示(print)"),
+            "7\n",
+        )
+        source = "函数 print() {\n返回 9\n}\n显示(print())"
+        self.assertEqual(self.run_compiled(source), "9\n")
+
+    def test_backend_internal_alias_is_reserved(self):
+        with self.assertRaisesRegex(compiler.CompileError, "保留名称冲突"):
+            compiler.compile_source("变量 __zh_builtins = 1")
+
     def test_compiled_unicode_identifier_and_digits_execute(self):
         self.assertEqual(
             self.run_compiled("变量 数值 = １２３\n显示(数值)"),
@@ -364,6 +376,65 @@ class CompilerTests(unittest.TestCase):
             "循环 (数 < 3) {\n显示(加一(数))\n数 = 数 + 1\n}"
         )
         self.assertEqual(self.run_compiled(source), "1\n2\n3\n")
+
+    def test_branch_type_promotion_prevents_invalid_decimal_index(self):
+        source = (
+            "变量 索引 = 0\\n"
+            "若 (真) {\\n索引 = 0.5\\n}\\n"
+            "变量 数组 = [10, 20]\\n"
+            "显示(数组[索引])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
+
+    def test_loop_type_promotion_prevents_invalid_decimal_index(self):
+        source = (
+            "变量 索引 = 0\\n"
+            "循环 (假) {\\n索引 = 0.5\\n}\\n"
+            "变量 数组 = [10, 20]\\n"
+            "显示(数组[索引])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
+
+    def test_list_reassignment_promotes_element_type(self):
+        source = (
+            "变量 数组 = [10, 20]\\n"
+            "数组 = [1.5, 2.5]\\n"
+            "变量 另一组 = [30, 40]\\n"
+            "显示(另一组[数组[0]])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
+
+    def test_nested_list_literal_promotes_numeric_element_types(self):
+        source = (
+            "变量 表 = [[1], [1.5]]\\n"
+            "变量 数组 = [10, 20]\\n"
+            "显示(数组[表[1][0]])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
+
+    def test_nested_list_element_type_promotes_recursively(self):
+        source = (
+            "变量 表 = [[1, 2]]\\n"
+            "表[0] = [1.5, 2.5]\\n"
+            "变量 数组 = [10, 20]\\n"
+            "显示(数组[表[0][0]])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
+
+    def test_list_element_type_promotes_after_decimal_mutation(self):
+        source = (
+            "变量 数组 = [10, 20]\\n"
+            "数组[0] = 1.5\\n"
+            "变量 另一组 = [30, 40]\\n"
+            "显示(另一组[数组[0]])"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+            compiler.compile_source(source)
 
     def test_decimal_list_index_is_rejected_statically(self):
         for source in (
@@ -393,6 +464,15 @@ class CompilerTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(compiler.CompileError, "返回类型不一致"):
             compiler.compile_source(source)
+
+    def test_function_allows_compatible_nested_numeric_list_returns(self):
+        source = (
+            "函数 取值(条件) {\\n"
+            "若 (条件) {\\n返回 [1]\\n} 否则 {\\n返回 [2.5]\\n}\\n"
+            "}\\n"
+            "显示(取值(真)[0])"
+        )
+        self.assertEqual(self.run_compiled(source), "1\\n")
 
     def test_function_allows_compatible_numeric_return_types(self):
         source = (

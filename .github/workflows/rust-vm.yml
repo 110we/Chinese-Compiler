@@ -93,3 +93,11 @@ jobs:
           cmp /tmp/lists-expected.txt /tmp/lists-native.txt
           runtime/rust-vm/target/release/zhong-vm --container /tmp/lists.zhbc.json > /tmp/lists-container.txt
           cmp /tmp/lists-native.txt /tmp/lists-container.txt
+
+      - name: 验证 Unicode 组合字符标识符
+        run: |
+          python -c "from pathlib import Path; mark = chr(0x0301); Path('/tmp/unicode-name.zhong').write_text('变量 e' + mark + ' = 8\\n显示(e' + mark + ')\\n', encoding='utf-8')"
+          zhong 字节码 /tmp/unicode-name.zhong -o /tmp/unicode-name.zhbc.json
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/unicode-name.zhbc.json > /tmp/unicode-name.txt
+          printf '8\n' > /tmp/unicode-name-expected.txt
+          cmp /tmp/unicode-name-expected.txt /tmp/unicode-name.txt

@@ -149,6 +149,20 @@ class VirtualMachineTests(unittest.TestCase):
         code = compile_bytecode("循环 (假) {\n继续\n}")
         self.assertTrue(any(row[0] == "JUMP" for row in code))
 
+    def test_list_assignment_uses_value_semantics(self):
+        source = (
+            "变量 原列表 = [[2]]\n"
+            "变量 副本 = 原列表\n"
+            "变量 内层 = 副本[0]\n"
+            "内层[0] = 8\n"
+            "显示(原列表)\n"
+            "显示(副本)\n"
+            "显示(内层)\n"
+        )
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "[[2]]\n[[2]]\n[8]\n")
+
     def test_list_literal_index_and_mutation(self):
         source = "变量 数组 = [10, 20, 30]\n数组[1] = 99\n显示(数组)\n显示(数组[1])\n"
         output = io.StringIO()
@@ -188,6 +202,13 @@ class VirtualMachineTests(unittest.TestCase):
         self.assertEqual(output.getvalue(), "42\n")
         self.assertIn(["CALL", 1, []], compile_bytecode(source))
 
+    def test_unicode_combining_identifier_executes_in_python_vm(self):
+        identifier = "e" + chr(0x0301)
+        source = f"变量 {identifier} = 8\\n显示({identifier})\\n"
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "8\\n")
+
     def test_reusing_vm_starts_with_clean_execution_state(self):
         vm = VirtualMachine(io.StringIO())
         first = vm.execute([
@@ -199,10 +220,43 @@ class VirtualMachineTests(unittest.TestCase):
         self.assertEqual(first, {"旧变量": 1})
         self.assertEqual(second, {"新变量": 2})
 
+    def test_function_returns_from_both_conditional_paths_in_vm(self):
+        source = (
+            "函数 取值(条件) {\\n"
+            "若 (条件) {\\n返回 1\\n} 否则 {\\n返回 2\\n}\\n"
+            "}\\n"
+            "显示(取值(真))\\n"
+        )
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "1\\n")
+
     def test_function_call_and_return(self):
         output = io.StringIO()
         run_source('函数 加一(x) {\n返回 x + 1\n}\n显示(加一(41))\n', output)
         self.assertEqual(output.getvalue(), "42\n")
+
+    def test_zhbc_schema_covers_all_supported_opcodes(self):
+        import json
+        schema_path = Path(__file__).resolve().parents[1] / "data" / "bytecode" / "zhbc-v1.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        variants = schema["properties"]["instructions"]["items"]["oneOf"]
+        declared = set()
+        for variant in variants:
+            first = variant["prefixItems"][0]
+            if "const" in first:
+                declared.add(first["const"])
+            declared.update(first.get("enum", []))
+        expected = {
+            "PUSH_CONST", "LOAD_NAME", "STORE_NAME", "MAKE_LIST",
+            "GET_INDEX", "SET_INDEX", "ADD", "SUB", "MUL", "DIV",
+            "MOD", "NEG", "NOT", "EQ", "NE", "LT", "LE", "GT",
+            "GE", "JUMP", "JUMP_IF_FALSE", "CALL", "RETURN",
+            "PRINT", "HALT",
+        }
+        self.assertEqual(declared, expected)
+        call_variant = next(v for v in variants if v["prefixItems"][0].get("const") == "CALL")
+        self.assertTrue(call_variant["prefixItems"][2].get("uniqueItems"))
 
     def test_bytecode_has_halt(self):
         code = compile_bytecode('显示("ok")\n')
@@ -253,6 +307,15 @@ class VirtualMachineTests(unittest.TestCase):
 
     def test_rejects_unknown_opcode(self):
         self._assert_invalid_artifact([["EXECUTE", "anything"], ["HALT"]])
+
+    def test_rejects_duplicate_call_parameter_names(self):
+        self._assert_invalid_artifact([
+            ["CALL", 2, ["x", "x"]],
+            ["HALT"],
+            ["PUSH_CONST", 1],
+            ["RETURN"],
+            ["HALT"],
+        ])
 
     def test_rejects_non_string_variable_name(self):
         self._assert_invalid_artifact([["LOAD_NAME", 123], ["HALT"]])

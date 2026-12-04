@@ -1,9 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
 
-REPO_URL="https://github.com/110we/Chinesecompiler.git"
-BRANCH="feature/hanzi-semantic-compiler"
-INSTALL_DIR="${HOME}/Chinesecompiler"
+REPO_URL="https://github.com/110we/Chinese-Compiler.git"
+BRANCH="maintenance/legacy-compiler"
+INSTALL_DIR="${HOME}/Chinese-Compiler"
 BIN_DIR="${HOME}/.local/bin"
 VENV_DIR="${INSTALL_DIR}/.venv"
 RUST_VM="${INSTALL_DIR}/runtime/rust-vm/target/release/zhong-vm"
@@ -29,7 +29,7 @@ echo "[4/6] 检查前端和语义数据"
 mkdir -p "${BIN_DIR}"
 cat > "${BIN_DIR}/zhong" <<'WRAPPER'
 #!/data/data/com.termux/files/usr/bin/bash
-exec "${HOME}/Chinesecompiler/.venv/bin/zhong" "$@"
+exec "${HOME}/Chinese-Compiler/.venv/bin/zhong" "$@"
 WRAPPER
 chmod +x "${BIN_DIR}/zhong"
 export PATH="${BIN_DIR}:${PATH}"
@@ -46,7 +46,7 @@ echo "[6/6] 安装并验证 Rust 命令"
 mkdir -p "${BIN_DIR}"
 cat > "${BIN_DIR}/zhong-rs" <<'WRAPPER'
 #!/data/data/com.termux/files/usr/bin/bash
-exec "${HOME}/Chinesecompiler/runtime/rust-vm/target/release/zhong-vm" "$@"
+exec "${HOME}/Chinese-Compiler/runtime/rust-vm/target/release/zhong-vm" "$@"
 WRAPPER
 chmod +x "${BIN_DIR}/zhong-rs"
 

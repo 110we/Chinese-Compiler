@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/110we/Chinesecompiler/blob/main/data/bytecode/zhbc-v1.schema.json",
+  "$id": "https://github.com/110we/Chinese-Compiler/blob/main/data/bytecode/zhbc-v1.schema.json",
   "title": "ZHBC v1 bytecode artifact",
   "type": "object",
   "additionalProperties": false,
@@ -75,7 +75,10 @@
                   "GE",
                   "RETURN",
                   "PRINT",
-                  "HALT"
+                  "HALT",
+                  "MOD",
+                  "NEG",
+                  "NOT"
                 ]
               }
             ],
@@ -115,7 +118,8 @@
                 "items": {
                   "type": "string",
                   "minLength": 1
-                }
+                },
+                "uniqueItems": true
               }
             ],
             "minItems": 3,

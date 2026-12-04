@@ -14,9 +14,12 @@ struct Frame { return_pc: usize, locals: HashMap<String, VmValue> }
 fn fail(message: impl Into<String>) -> VmError { VmError(message.into()) }
 
 fn valid_name(name: &str) -> bool {
-    let mut chars=name.chars();
-    match chars.next() { Some(c) if c=='_' || c.is_alphabetic()=>{}, _=>return false }
-    chars.all(|c| c=='_' || c.is_alphanumeric())
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c == '_' || unicode_ident::is_xid_start(c) => {}
+        _ => return false,
+    }
+    chars.all(|c| c == '_' || unicode_ident::is_xid_continue(c))
 }
 fn parse_constant(v:&Value)->Result<VmValue,VmError>{
     if v.is_null(){return Ok(VmValue::Null)}
@@ -53,7 +56,10 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
                 let t=args[0].as_u64().ok_or_else(||fail("CALL 目标必须是非负整数"))? as usize;
                 if t>=code.len(){return Err(fail("CALL 目标越界"))}
                 let ps=args[1].as_array().ok_or_else(||fail("CALL 参数列表无效"))?;
-                if ps.iter().any(|p|p.as_str().map(|s|!valid_name(s)).unwrap_or(true)){return Err(fail("CALL 参数名称无效"))}
+                if ps.iter().any(|p|p.as_str().map(|s|!valid_name(s)).unwrap_or(true))
+                    || ps.iter().enumerate().any(|(i, p)| ps[..i].contains(p)) {
+                    return Err(fail("CALL 参数名称无效或重复"));
+                }
                 roots.push(t);
             }
             _=>{}
@@ -212,6 +218,49 @@ fn main(){
 mod tests{
  use super::*;
  fn row(v:Vec<Value>)->Instruction{v} fn s(x:&str)->Value{Value::String(x.into())}
+ #[test]fn list_assignment_uses_value_semantics(){
+   let p=vec![
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("MAKE_LIST"),Value::from(1)]),
+     row(vec![s("STORE_NAME"),s("原列表")]),
+     row(vec![s("LOAD_NAME"),s("原列表")]),
+     row(vec![s("STORE_NAME"),s("副本")]),
+     row(vec![s("LOAD_NAME"),s("副本")]),
+     row(vec![s("PUSH_CONST"),Value::from(0)]),
+     row(vec![s("PUSH_CONST"),Value::from(9)]),
+     row(vec![s("SET_INDEX")]),
+     row(vec![s("STORE_NAME"),s("副本")]),
+     row(vec![s("HALT")])
+   ];
+   let result=execute(&p).unwrap();
+   assert_eq!(result.get("原列表"),Some(&VmValue::List(vec![VmValue::Integer(1)])));
+   assert_eq!(result.get("副本"),Some(&VmValue::List(vec![VmValue::Integer(9)])));
+ }
+ #[test]fn nested_list_loads_are_deep_clones(){
+   let p=vec![
+     row(vec![s("PUSH_CONST"),Value::from(2)]),
+     row(vec![s("MAKE_LIST"),Value::from(1)]),
+     row(vec![s("MAKE_LIST"),Value::from(1)]),
+     row(vec![s("STORE_NAME"),s("原列表")]),
+     row(vec![s("LOAD_NAME"),s("原列表")]),
+     row(vec![s("STORE_NAME"),s("副本")]),
+     row(vec![s("LOAD_NAME"),s("副本")]),
+     row(vec![s("PUSH_CONST"),Value::from(0)]),
+     row(vec![s("GET_INDEX")]),
+     row(vec![s("STORE_NAME"),s("内层")]),
+     row(vec![s("LOAD_NAME"),s("内层")]),
+     row(vec![s("PUSH_CONST"),Value::from(0)]),
+     row(vec![s("PUSH_CONST"),Value::from(8)]),
+     row(vec![s("SET_INDEX")]),
+     row(vec![s("STORE_NAME"),s("内层")]),
+     row(vec![s("HALT")])
+   ];
+   let result=execute(&p).unwrap();
+   let original=VmValue::List(vec![VmValue::List(vec![VmValue::Integer(2)])]);
+   assert_eq!(result.get("原列表"),Some(&original));
+   assert_eq!(result.get("副本"),Some(&original));
+   assert_eq!(result.get("内层"),Some(&VmValue::List(vec![VmValue::Integer(8)])));
+ }
  #[test]fn list_make_get_set(){
    let p=vec![
      row(vec![s("PUSH_CONST"),Value::from(1)]),
@@ -255,6 +304,23 @@ mod tests{
    assert!(compare(&VmValue::Integer(1),&VmValue::Number(1.0),"EQ").unwrap());
    assert!(compare(&VmValue::Integer(1),&VmValue::Number(1.5),"LT").unwrap());
    assert!(compare(&VmValue::Integer(9007199254740993),&VmValue::Number(9007199254740992.0),"GT").unwrap());
+ }
+ #[test]fn rejects_duplicate_call_parameter_names(){
+   let code=vec![
+     row(vec![s("CALL"),Value::from(2),Value::Array(vec![s("x"),s("x")])]),
+     row(vec![s("HALT")]),
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("RETURN")]),
+     row(vec![s("HALT")]),
+   ];
+   assert!(validate(&code).unwrap_err().0.contains("重复"));
+ }
+ #[test]fn unicode_xid_identifiers_match_compiler_rules(){
+   assert!(valid_name("变量"));
+   assert!(valid_name("e\u{0301}"));
+   assert!(valid_name("_内部2"));
+   assert!(!valid_name("2变量"));
+   assert!(!valid_name("e-变量"));
  }
  #[test]fn compound_push_constants_are_rejected(){
    let value=Value::Array(vec![Value::from(1)]);

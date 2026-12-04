@@ -1,6 +1,6 @@
 """ZHBC v1 栈式虚拟机。"""
 from __future__ import annotations
-import json, math, sys
+import copy, json, math, sys
 from pathlib import Path
 from typing import TextIO
 from .bytecode import compile_bytecode
@@ -74,8 +74,8 @@ class VirtualMachine:
                 self.stack.append(target)
             elif op=="LOAD_NAME":
                 name=args[0]
-                if name in self.locals: self.stack.append(self.locals[name])
-                elif name in self.globals: self.stack.append(self.globals[name])
+                if name in self.locals: self.stack.append(copy.deepcopy(self.locals[name]))
+                elif name in self.globals: self.stack.append(copy.deepcopy(self.globals[name]))
                 else: raise VMError(f"变量尚未定义：{name}")
             elif op=="STORE_NAME":
                 target=self.locals if self.frames else self.globals
@@ -178,7 +178,12 @@ def _validate_instructions(instructions: object) -> None:
         if op=="CALL":
             target,params=args
             if type(target) is not int or not 0<=target<len(instructions): raise VMError("CALL 目标无效")
-            if not isinstance(params,list) or any(not isinstance(x,str) or not x.isidentifier() for x in params): raise VMError("CALL 参数名称无效")
+            if (
+                not isinstance(params, list)
+                or any(not isinstance(x, str) or not x.isidentifier() for x in params)
+                or len(params) != len(set(params))
+            ):
+                raise VMError("CALL 参数名称无效或重复")
             calls.append(target)
     # 对主程序和每个可调用入口做控制流栈深度分析；CALL 的函数体单独作为入口验证。
     roots={0,*calls}

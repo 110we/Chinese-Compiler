@@ -138,7 +138,7 @@ def is_identifier_continue(ch: str) -> bool:
 def validate_backend_identifier(name: str, label: str = "标识符") -> None:
     if not isinstance(name, str) or not name.isidentifier():
         raise CompileError(f"{label}无效：{name!r}")
-    if keyword.iskeyword(name) or name in {"True", "False", "None"}:
+    if keyword.iskeyword(name) or name in {"True", "False", "None", "__zh_builtins"}:
         raise CompileError(f"{label}与 Python 后端保留名称冲突：{name}")
 
 
@@ -452,7 +452,25 @@ def check_types(nodes):
     def numeric(typ):
         return typ in numeric_types
     def compatible(expected, actual):
-        return expected == actual or "any" in {expected, actual} or (numeric(expected) and numeric(actual))
+        if expected == actual or "any" in {expected, actual}:
+            return True
+        if numeric(expected) and numeric(actual):
+            return True
+        if expected.startswith("list[") and actual.startswith("list["):
+            return compatible(expected[5:-1], actual[5:-1])
+        return False
+
+    def merge_types(left, right):
+        if left == right:
+            return left
+        if "any" in {left, right}:
+            return "any"
+        if numeric(left) and numeric(right):
+            return "decimal" if "decimal" in {left, right} else "integer"
+        if left.startswith("list[") and right.startswith("list["):
+            return f"list[{merge_types(left[5:-1], right[5:-1])}]"
+        # 当前版本不表达联合类型；无法静态统一的分支退化为 any。
+        return "any"
     for name,fn in funcs.items():
         validate_backend_identifier(name, "函数名")
         ps=[p.value for p in fn.extra.get("parameters",[])]
@@ -460,7 +478,18 @@ def check_types(nodes):
             validate_backend_identifier(parameter, "函数参数名")
         if len(ps)!=len(set(ps)): raise CompileError(f"函数 {name} 参数重复")
         body=fn.extra.get("body",[])
-        if not body or body[-1].kind!="return": raise CompileError(f"函数 {name} 必须以“返回 表达式”结束")
+        def guarantees_return(statements):
+            for statement in statements:
+                if statement.kind == "return":
+                    return True
+                if statement.kind == "if":
+                    then_body = statement.extra.get("body", [])
+                    else_body = statement.extra.get("else_body", [])
+                    if then_body and else_body and guarantees_return(then_body) and guarantees_return(else_body):
+                        return True
+            return False
+        if not guarantees_return(body):
+            raise CompileError(f"函数 {name} 并非所有执行路径都会返回值")
         sig[name]={"params":ps,"return":"any"}
     def infer(n,env):
         if n.kind=="string": typ="string"
@@ -471,14 +500,14 @@ def check_types(nodes):
             item_types=[infer(item,env) for item in n.children or []]
             if not item_types: element_type="any"
             else:
-                element_type=item_types[0]
+                element_type = item_types[0]
                 for item_type in item_types[1:]:
-                    if item_type != element_type and "any" not in {item_type,element_type}:
-                        if numeric(item_type) and numeric(element_type):
-                            element_type="decimal" if "decimal" in {item_type,element_type} else "integer"
-                        else:
-                            raise CompileError(f"列表元素类型必须一致：{element_type} 与 {item_type}")
-                    if element_type=="any": element_type=item_type
+                    if element_type == "any" or item_type == "any":
+                        element_type = "any"
+                    elif compatible(element_type, item_type):
+                        element_type = merge_types(element_type, item_type)
+                    else:
+                        raise CompileError(f"列表元素类型必须一致：{element_type} 与 {item_type}")
             typ=f"list[{element_type}]"
         elif n.kind=="index":
             base,index=[infer(child,env) for child in n.children or []]
@@ -543,7 +572,10 @@ def check_types(nodes):
                 element_type=list_type[5:-1]
                 if not compatible(element_type,value_type):
                     raise CompileError(f"列表元素类型不匹配：需要 {element_type}，得到 {value_type}")
+                merged_element_type = merge_types(element_type, value_type)
+                list_type = f"list[{merged_element_type}]"
                 st.inferred_type=list_type
+                local[st.value] = list_type
             elif st.kind=="reassign":
                 validate_backend_identifier(str(st.value), "变量名")
                 if st.value not in local: raise CompileError(f"不能重新赋值尚未定义的变量：{st.value}")
@@ -551,16 +583,25 @@ def check_types(nodes):
                 previous_type = local[st.value]
                 if not compatible(previous_type, assigned_type):
                     raise CompileError(f"变量 {st.value} 不能从 {previous_type} 改为 {assigned_type}")
-                st.inferred_type = ("decimal" if "decimal" in {previous_type,assigned_type} else assigned_type) if numeric(previous_type) and numeric(assigned_type) else (previous_type if previous_type != "any" else assigned_type)
+                st.inferred_type = merge_types(previous_type, assigned_type)
                 local[st.value] = st.inferred_type
             elif st.kind=="show": st.inferred_type=infer(st.children[0],local)
             elif st.kind in {"if","while"}:
                 if infer(st.children[0],local) not in {"boolean","any"}: raise CompileError("条件表达式必须为布尔值")
-                if st.kind=="while":
-                    block(st.extra.get("body",[]),local,in_fn,loop_depth+1)
+                if st.kind == "while":
+                    loop_env = block(st.extra.get("body", []), local, in_fn, loop_depth + 1)
+                    # 循环体可能执行零次，因此把入口类型与循环后类型合并。
+                    for name in list(local):
+                        local[name] = merge_types(local[name], loop_env.get(name, local[name]))
                 else:
-                    block(st.extra.get("body",[]),local,in_fn,loop_depth)
-                block(st.extra.get("else_body",[]),local,in_fn,loop_depth)
+                    then_env = block(st.extra.get("body", []), local, in_fn, loop_depth)
+                    else_env = block(st.extra.get("else_body", []), local, in_fn, loop_depth)
+                    # 只合并进入分支前已存在的变量；分支中新建变量不会泄漏到外层。
+                    for name in list(local):
+                        local[name] = merge_types(
+                            then_env.get(name, local[name]),
+                            else_env.get(name, local[name]),
+                        )
             elif st.kind=="return":
                 if not in_fn: raise CompileError("返回只能出现在函数内")
                 st.inferred_type=infer(st.children[0],local)
@@ -569,6 +610,7 @@ def check_types(nodes):
                     action = "跳出" if st.kind == "break" else "继续"
                     raise CompileError(f"{action}只能出现在循环内部")
             elif st.kind=="function": raise CompileError("函数定义只能出现在顶层")
+        return local
     for _ in range(len(funcs) + 1):
         changed = False
         for name, fn in funcs.items():
@@ -588,15 +630,11 @@ def check_types(nodes):
             return_types = [node.inferred_type or "any" for node in return_nodes]
             inferred_return = return_types[0] if return_types else "any"
             for return_type in return_types[1:]:
-                if inferred_return == return_type or "any" in {inferred_return, return_type}:
-                    if inferred_return == "any":
-                        inferred_return = return_type
-                elif numeric(inferred_return) and numeric(return_type):
-                    inferred_return = "decimal" if "decimal" in {inferred_return, return_type} else "integer"
-                else:
+                if not compatible(inferred_return, return_type):
                     raise CompileError(
                         f"函数 {name} 的返回类型不一致：{inferred_return} 与 {return_type}"
                     )
+                inferred_return = merge_types(inferred_return, return_type)
             if inferred_return != sig[name]["return"]:
                 sig[name]["return"] = inferred_return
                 changed = True
@@ -625,7 +663,7 @@ def py_expr(node):
 
 def compile_source(source,registry=None):
     ast=Parser(tokenize(source,registry or load_registry())).parse(); check_types(ast)
-    output=["# 由中文原生编译器生成；请检查后再运行。","import sys","if hasattr(sys.stdout, 'reconfigure'):","    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')"]
+    output=["# 由中文原生编译器生成；请检查后再运行。","import sys","import builtins as __zh_builtins","if hasattr(sys.stdout, 'reconfigure'):","    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')"]
     def emit(body,indent=0):
         pad="    "*indent
         for n in body:
@@ -635,7 +673,7 @@ def compile_source(source,registry=None):
             elif n.kind in {"assign", "reassign"}:
                 if not str(n.value).isidentifier() or keyword.iskeyword(str(n.value)): raise CompileError(f"无效标识符：{n.value}")
                 output.append(pad+f"{n.value} = {py_expr(n.children[0])}")
-            elif n.kind=="show": output.append(pad+f"print({py_expr(n.children[0])})")
+            elif n.kind=="show": output.append(pad+f"__zh_builtins.print({py_expr(n.children[0])})")
             elif n.kind=="if":
                 output.append(pad+f"if {py_expr(n.children[0])}:"); emit(n.extra.get("body",[]) or [Node("pass")],indent+1)
                 if n.extra.get("else_body"): output.append(pad+"else:"); emit(n.extra["else_body"],indent+1)
