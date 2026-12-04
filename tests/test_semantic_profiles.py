@@ -65,13 +65,18 @@ class SemanticProfileTests(unittest.TestCase):
             corpus.write_text("中\n国\n行\n", encoding="utf-8")
             lexicon = root / "cedict.jsonl"
             lexicon.write_text(
-                json.dumps({"simplified": "中国", "traditional": "中國"}, ensure_ascii=False) + "\n",
+                json.dumps({"entry_id": "CEDICT_TEST", "simplified": "中国", "traditional": "中國", "pinyin": "Zhong1 guo2", "syllables": ["Zhong1", "guo2"], "definitions": ["China", "Middle Kingdom"], "source": "CC-CEDICT", "source_release": "2026-12-02", "license": "CC BY-SA 4.0"}, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             output = root / "profiles.jsonl"
             build_semantic_profiles(output, corpus, lexicon_path=lexicon)
             profiles = {p["character"]: p for p in map(json.loads, output.read_text(encoding="utf-8").splitlines())}
             self.assertEqual(profiles["中"]["composition"]["word_entries"], ["中国", "中國"])
+            linked = profiles["中"]["composition"]["dictionary_entries"]
+            self.assertEqual(len(linked), 1)
+            self.assertEqual(linked[0]["pinyin"], "Zhong1 guo2")
+            self.assertEqual(linked[0]["definitions"], ["China", "Middle Kingdom"])
+            self.assertEqual(linked[0]["license"], "CC BY-SA 4.0")
             self.assertEqual(profiles["国"]["composition"]["status"], "registered")
             self.assertEqual(profiles["行"]["composition"]["status"], "unreviewed")
 

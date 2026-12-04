@@ -20,6 +20,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
     unihan = load_unihan(unihan_path) if unihan_path else {}
     zhss_entries = load_zhss_registry()['entries']
     words_by_character: dict[str, set[str]] = {}
+    dictionary_entries_by_character: dict[str, dict[str, dict]] = {}
     if lexicon_path:
         if not lexicon_path.is_file():
             raise ValueError(f"找不到中文词库：{lexicon_path}")
@@ -35,6 +36,17 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 for word in words:
                     for character in word:
                         words_by_character.setdefault(character, set()).add(word)
+                        dictionary_entries_by_character.setdefault(character, {})[entry.get("entry_id", word)] = {
+                            "entry_id": entry.get("entry_id"),
+                            "simplified": entry.get("simplified", ""),
+                            "traditional": entry.get("traditional", ""),
+                            "pinyin": entry.get("pinyin", ""),
+                            "syllables": entry.get("syllables", []),
+                            "definitions": entry.get("definitions", []),
+                            "source": entry.get("source", "CC-CEDICT"),
+                            "source_release": entry.get("source_release"),
+                            "license": entry.get("license", "CC BY-SA 4.0"),
+                        }
     zhss_by_character: dict[str, list[dict]] = {}
     for entry in zhss_entries:
         zhss_by_character.setdefault(entry['character'], []).append(entry)
@@ -96,6 +108,10 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 "composition": {
                     "status": "registered" if words_by_character.get(character) else "unreviewed",
                     "word_entries": sorted(words_by_character.get(character, set())),
+                    "dictionary_entries": sorted(
+                        dictionary_entries_by_character.get(character, {}).values(),
+                        key=lambda item: (item["simplified"], item["pinyin"], item.get("entry_id") or ""),
+                    ),
                     "matching": "longest_match",
                 },
                 "context_rules": [],

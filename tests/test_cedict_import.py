@@ -1,3 +1,4 @@
+import gzip
 import json
 import tempfile
 import unittest
@@ -39,6 +40,17 @@ class CedictImportTests(unittest.TestCase):
             self.assertEqual(rows[0]["definitions"], ["China", "Middle Kingdom"])
             self.assertEqual(rows[0]["source_release"], "2026-12-02T03:17:50Z")
             self.assertEqual(rows[0]["license"], "CC BY-SA 4.0")
+
+    def test_imports_gzip_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "cedict.txt.gz"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                stream.write("#! date=2026-12-02\\n中國 中国 [Zhong1 guo2] /China/\\n")
+            output = root / "lexicon.jsonl"
+            report = import_cedict(source, output)
+            self.assertEqual(report["entries"], 1)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["simplified"], "中国")
 
     def test_lookup_preserves_polyphonic_candidates(self):
         with tempfile.TemporaryDirectory() as directory:

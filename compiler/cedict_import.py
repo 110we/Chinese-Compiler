@@ -1,6 +1,7 @@
 """CC-CEDICT 导入、查询与最长匹配分词；保留读音、义项和来源。"""
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -52,7 +53,8 @@ def import_cedict(source: Path, output: Path) -> dict:
     release = None
     count = duplicates = malformed = 0
     seen: set[str] = set()
-    with source.open("r", encoding="utf-8-sig") as stream, output.open(
+    opener = gzip.open if source.suffix.lower() == ".gz" else open
+    with opener(source, "rt", encoding="utf-8-sig") as stream, output.open(
         "w", encoding="utf-8", newline="\n"
     ) as target:
         for line_number, raw in enumerate(stream, 1):

@@ -255,6 +255,63 @@
         },
         "matching": {
           "const": "longest_match"
+        },
+        "dictionary_entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "simplified",
+              "traditional",
+              "pinyin",
+              "syllables",
+              "definitions",
+              "source",
+              "license"
+            ],
+            "properties": {
+              "entry_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "simplified": {
+                "type": "string"
+              },
+              "traditional": {
+                "type": "string"
+              },
+              "pinyin": {
+                "type": "string"
+              },
+              "syllables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "definitions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "type": "string"
+              },
+              "source_release": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false
