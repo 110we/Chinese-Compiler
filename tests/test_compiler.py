@@ -383,6 +383,27 @@ class CompilerTests(unittest.TestCase):
         source = "变量 表 = [[1, 2], [3, 4]]\n显示(表[1][0])"
         self.assertEqual(self.run_compiled(source), "3\n")
 
+    def test_function_rejects_inconsistent_return_types_across_branches(self):
+        source = (
+            "函数 取值(条件) {\n"
+            "如果 (条件) {\n返回 \"文本\"\n}\n"
+            "返回 1\n"
+            "}\n"
+            "显示(取值(真))"
+        )
+        with self.assertRaisesRegex(compiler.CompileError, "返回类型不一致"):
+            compiler.compile_source(source)
+
+    def test_function_allows_compatible_numeric_return_types(self):
+        source = (
+            "函数 取值(条件) {\n"
+            "如果 (条件) {\n返回 1\n}\n"
+            "返回 2.5\n"
+            "}\n"
+            "显示(取值(真))"
+        )
+        self.assertEqual(self.run_compiled(source), "1\n")
+
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
         registry["single_characters"]["行"]["reading_options"].append(

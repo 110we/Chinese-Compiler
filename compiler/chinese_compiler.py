@@ -573,7 +573,30 @@ def check_types(nodes):
         changed = False
         for name, fn in funcs.items():
             block(fn.extra["body"], {p: "any" for p in sig[name]["params"]}, True, 0)
-            inferred_return = fn.extra["body"][-1].inferred_type or "any"
+
+            # 函数可能在条件分支或循环中提前返回；所有可见 return
+            # 都必须保持同一返回类型，不能只检查函数体最后一条语句。
+            return_nodes = []
+            def collect_returns(statements):
+                for statement in statements:
+                    if statement.kind == "return":
+                        return_nodes.append(statement)
+                    elif statement.kind in {"if", "while"}:
+                        collect_returns(statement.extra.get("body", []))
+                        collect_returns(statement.extra.get("else_body", []))
+            collect_returns(fn.extra["body"])
+            return_types = [node.inferred_type or "any" for node in return_nodes]
+            inferred_return = return_types[0] if return_types else "any"
+            for return_type in return_types[1:]:
+                if inferred_return == return_type or "any" in {inferred_return, return_type}:
+                    if inferred_return == "any":
+                        inferred_return = return_type
+                elif numeric(inferred_return) and numeric(return_type):
+                    inferred_return = "decimal" if "decimal" in {inferred_return, return_type} else "integer"
+                else:
+                    raise CompileError(
+                        f"函数 {name} 的返回类型不一致：{inferred_return} 与 {return_type}"
+                    )
             if inferred_return != sig[name]["return"]:
                 sig[name]["return"] = inferred_return
                 changed = True
