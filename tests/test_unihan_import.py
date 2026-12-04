@@ -141,6 +141,19 @@ class UnihanImportTests(unittest.TestCase):
             self.assertEqual(item["ids"], "⿰木本")
             self.assertEqual(item["version"], "18.0.0")
 
+    def test_maps_multiple_codepoints_from_one_u_source_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "USourceData.txt"
+            source.write_text(
+                "UTC-00003;ExtB;U+3696 U+209F5 U+21605;4.3;;⿰木本;ABC2;;5;3\n",
+                encoding="utf-8",
+            )
+            records = load_usource_ids(source)
+        self.assertEqual(set(records), {"U+3696", "U+209F5", "U+21605"})
+        for codepoint, items in records.items():
+            self.assertEqual(items[0]["codepoint"], codepoint)
+            self.assertEqual(items[0]["source_codepoints"], ["U+3696", "U+209F5", "U+21605"])
+
     def test_rejects_malformed_u_source_row(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "USourceData.txt"

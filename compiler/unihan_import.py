@@ -137,7 +137,7 @@ USOURCE_ID_PATTERN = re.compile(r"(?:UTC|UCI|UK)-[0-9]{5}")
 
 
 def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
-    """导入 Unicode UAX #45 Data45；仅将有编码码点的 IDS 关联到字符。"""
+    """导入 Unicode UAX #45 Data45；一条来源记录可关联多个已编码码点。"""
     records: dict[str, list[dict[str, str]]] = {}
     for line_number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.lstrip("\ufeff").strip()
@@ -146,23 +146,31 @@ def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
         fields = line.split(";")
         if len(fields) != 10:
             raise ValueError(f"U-source 第 {line_number} 行字段数应为 10，实际为 {len(fields)}")
-        identifier, status, codepoint, radical_strokes, _kangxi, ids, sources, comments, total_strokes, first_stroke = fields
+        identifier, status, codepoint_field, radical_strokes, _kangxi, ids, sources, comments, total_strokes, first_stroke = fields
         if not USOURCE_ID_PATTERN.fullmatch(identifier):
             raise ValueError(f"U-source 第 {line_number} 行编号无效：{identifier}")
-        if not codepoint.startswith("U+") or not ids:
+        if not codepoint_field.strip() or not ids:
             continue
-        try:
-            scalar = int(codepoint[2:], 16)
-        except ValueError as exc:
-            raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}") from exc
-        if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
-            raise ValueError(f"U-source 第 {line_number} 行不是有效 Unicode 标量值：{codepoint}")
-        records.setdefault(codepoint.upper(), []).append({
-            "u_source_id": identifier, "status": status, "codepoint": codepoint.upper(),
-            "radical_strokes": radical_strokes, "ids": ids, "sources": sources,
-            "comments": comments, "total_strokes": total_strokes,
-            "first_residual_stroke": first_stroke,
-            "source": "Unicode U-source (UAX #45)", "version": USOURCE_VERSION,
-            "source_url": USOURCE_SOURCE,
-        })
+        normalized_codepoints: list[str] = []
+        for codepoint in codepoint_field.split():
+            if not codepoint.startswith("U+"):
+                raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}")
+            try:
+                scalar = int(codepoint[2:], 16)
+            except ValueError as exc:
+                raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}") from exc
+            if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+                raise ValueError(f"U-source 第 {line_number} 行不是有效 Unicode 标量值：{codepoint}")
+            normalized_codepoints.append(codepoint.upper())
+        source_codepoints = sorted(set(normalized_codepoints), key=lambda value: int(value[2:], 16))
+        for codepoint in source_codepoints:
+            records.setdefault(codepoint, []).append({
+                "u_source_id": identifier, "status": status, "codepoint": codepoint,
+                "source_codepoints": source_codepoints,
+                "radical_strokes": radical_strokes, "ids": ids, "sources": sources,
+                "comments": comments, "total_strokes": total_strokes,
+                "first_residual_stroke": first_stroke,
+                "source": "Unicode U-source (UAX #45)", "version": USOURCE_VERSION,
+                "source_url": USOURCE_SOURCE,
+            })
     return records

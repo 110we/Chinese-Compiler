@@ -422,7 +422,8 @@
               "first_residual_stroke",
               "source",
               "version",
-              "source_url"
+              "source_url",
+              "source_codepoints"
             ],
             "properties": {
               "u_source_id": {
@@ -512,6 +513,15 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "source_codepoints": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^U\\\\+[0-9A-F]{4,6}$"
+                },
+                "uniqueItems": true
               }
             },
             "additionalProperties": false
