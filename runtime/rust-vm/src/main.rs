@@ -202,31 +202,6 @@ mod tests{
    let p=vec![row(vec![s("PUSH_CONST"),Value::from(1)]),row(vec![s("MAKE_LIST"),Value::from(1)]),row(vec![s("PUSH_CONST"),Value::from(3)]),row(vec![s("GET_INDEX")]),row(vec![s("PRINT")]),row(vec![s("HALT")])];
    assert!(execute(&p).unwrap_err().0.contains("列表索引越界"));
  }
- #[test]fn list_make_get_set(){
-   let p=vec![
-     row(vec![s("PUSH_CONST"),Value::from(1)]),
-     row(vec![s("PUSH_CONST"),Value::from(2)]),
-     row(vec![s("MAKE_LIST"),Value::from(2)]),
-     row(vec![s("STORE_NAME"),s("数组")]),
-     row(vec![s("LOAD_NAME"),s("数组")]),
-     row(vec![s("PUSH_CONST"),Value::from(1)]),
-     row(vec![s("PUSH_CONST"),Value::from(7)]),
-     row(vec![s("SET_INDEX")]),
-     row(vec![s("STORE_NAME"),s("数组")]),
-     row(vec![s("LOAD_NAME"),s("数组")]),
-     row(vec![s("PUSH_CONST"),Value::from(1)]),
-     row(vec![s("GET_INDEX")]),
-     row(vec![s("STORE_NAME"),s("结果")]),
-     row(vec![s("HALT")])
-   ];
-   let result=execute(&p).unwrap();
-   assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));
-   assert_eq!(result.get("数组"),Some(&VmValue::List(vec![VmValue::Integer(1),VmValue::Integer(7)])));
- }
- #[test]fn list_index_out_of_range(){
-   let p=vec![row(vec![s("PUSH_CONST"),Value::from(1)]),row(vec![s("MAKE_LIST"),Value::from(1)]),row(vec![s("PUSH_CONST"),Value::from(3)]),row(vec![s("GET_INDEX")]),row(vec![s("PRINT")]),row(vec![s("HALT")])];
-   assert!(execute(&p).unwrap_err().0.contains("列表索引越界"));
- }
  #[test]fn unary_opcodes_execute(){
    let p=vec![
      row(vec![s("PUSH_CONST"),Value::from(3)]),
