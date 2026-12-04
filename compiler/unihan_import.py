@@ -100,3 +100,35 @@ def write_import_report(source: Path, output: Path) -> int:
         for codepoint in sorted(records):
             target.write(json.dumps({"codepoint": codepoint, "properties": records[codepoint]}, ensure_ascii=False) + "\n")
     return len(records)
+
+
+USOURCE_VERSION = "18.0.0"
+USOURCE_SOURCE = "https://www.unicode.org/Public/18.0.0/ucd/USourceData.txt"
+
+
+def load_usource_ids(source: Path) -> dict[str, list[dict[str, str]]]:
+    """导入 Unicode UAX #45 Data45；仅将有编码码点的 IDS 关联到字符。"""
+    records: dict[str, list[dict[str, str]]] = {}
+    for line_number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split(";")
+        if len(fields) != 10:
+            raise ValueError(f"U-source 第 {line_number} 行字段数应为 10，实际为 {len(fields)}")
+        identifier, status, codepoint, radical_strokes, _kangxi, ids, sources, comments, total_strokes, first_stroke = fields
+        if not codepoint.startswith("U+") or not ids:
+            continue
+        try:
+            int(codepoint[2:], 16)
+        except ValueError as exc:
+            raise ValueError(f"U-source 第 {line_number} 行码点无效：{codepoint}") from exc
+        records.setdefault(codepoint.upper(), []).append({
+            "u_source_id": identifier, "status": status, "codepoint": codepoint.upper(),
+            "radical_strokes": radical_strokes, "ids": ids, "sources": sources,
+            "comments": comments, "total_strokes": total_strokes,
+            "first_residual_stroke": first_stroke,
+            "source": "Unicode U-source (UAX #45)", "version": USOURCE_VERSION,
+            "source_url": USOURCE_SOURCE,
+        })
+    return records
