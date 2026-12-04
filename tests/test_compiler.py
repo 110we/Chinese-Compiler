@@ -49,7 +49,7 @@ class CompilerTests(unittest.TestCase):
         ast = compiler.Parser(compiler.tokenize("变量 数组 = [[1], [2]]")).parse()
         self.assertEqual(ast[0].children[0].node_type_id, "ZHAST.EXPR.LIST")
         compiler.check_types(ast)
-        self.assertEqual(ast[0].inferred_type, "list[list[number]]")
+        self.assertEqual(ast[0].inferred_type, "list[list[integer]]")
 
     def test_list_rejects_mixed_element_types(self):
         with self.assertRaisesRegex(compiler.CompileError, "列表元素类型必须一致"):
@@ -90,7 +90,7 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(first[0].children[0].node_type_id, "ZHAST.EXPR.ADD")
         compiler.check_types(first)
         self.assertEqual(first[0].inferred_type, "number")
-        self.assertEqual(first[0].children[0].inferred_type, "number")
+        self.assertEqual(first[0].children[0].inferred_type, "integer")
 
     def test_modulo_expression_compiles_to_python(self):
         generated = compiler.compile_source("显示(17 % 5)")
@@ -364,6 +364,20 @@ class CompilerTests(unittest.TestCase):
             "循环 (数 < 3) {\n显示(加一(数))\n数 = 数 + 1\n}"
         )
         self.assertEqual(self.run_compiled(source), "1\n2\n3\n")
+
+    def test_decimal_list_index_is_rejected_statically(self):
+        for source in (
+            "变量 数组 = [1, 2]\n显示(数组[1.5])",
+            "变量 数组 = [1, 2]\n变量 索引 = 1.5\n显示(数组[索引])",
+        ):
+            with self.assertRaisesRegex(compiler.CompileError, "列表索引必须为整数"):
+                compiler.compile_source(source)
+
+    def test_integer_expression_is_valid_list_index(self):
+        self.assertEqual(
+            self.run_compiled("变量 数组 = [10, 20, 30]\n显示(数组[1 + 1])"),
+            "30\\n",
+        )
 
     def test_compiled_nested_list_indexing_executes(self):
         source = "变量 表 = [[1, 2], [3, 4]]\n显示(表[1][0])"

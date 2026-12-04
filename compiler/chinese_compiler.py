@@ -197,7 +197,7 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
                     col += 1
                     if i >= len(source):
                         raise CompileError(f"{line}:{col}: 字符串转义不完整")
-                    escapes = {"n": "\\n", "t": "\\t", "r": "\\r", "\\\\": "\\\\", "'": "'", '"': '"'}
+                    escapes = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"' }
                     if source[i] not in escapes:
                         raise CompileError(
                             f"{line}:{col}: 不支持的字符串转义 \\\\{source[i]}"
@@ -448,6 +448,11 @@ def check_types(nodes):
     funcs={n.value:n for n in nodes if n.kind=="function"}
     if len(funcs)!=sum(n.kind=="function" for n in nodes): raise CompileError("函数名称重复")
     sig={}
+    numeric_types={"integer","decimal","number","any"}
+    def numeric(typ):
+        return typ in numeric_types
+    def compatible(expected, actual):
+        return expected == actual or "any" in {expected, actual} or (numeric(expected) and numeric(actual))
     for name,fn in funcs.items():
         validate_backend_identifier(name, "函数名")
         ps=[p.value for p in fn.extra.get("parameters",[])]
@@ -459,7 +464,7 @@ def check_types(nodes):
         sig[name]={"params":ps,"return":"any"}
     def infer(n,env):
         if n.kind=="string": typ="string"
-        elif n.kind=="number": typ="number"
+        elif n.kind=="number": typ="decimal" if isinstance(n.value,float) else "integer"
         elif n.kind=="boolean": typ="boolean"
         elif n.kind=="null": typ="null"
         elif n.kind=="list":
@@ -469,13 +474,16 @@ def check_types(nodes):
                 element_type=item_types[0]
                 for item_type in item_types[1:]:
                     if item_type != element_type and "any" not in {item_type,element_type}:
-                        raise CompileError(f"列表元素类型必须一致：{element_type} 与 {item_type}")
+                        if numeric(item_type) and numeric(element_type):
+                            element_type="decimal" if "decimal" in {item_type,element_type} else "integer"
+                        else:
+                            raise CompileError(f"列表元素类型必须一致：{element_type} 与 {item_type}")
                     if element_type=="any": element_type=item_type
             typ=f"list[{element_type}]"
         elif n.kind=="index":
             base,index=[infer(child,env) for child in n.children or []]
             if not base.startswith("list["): raise CompileError("索引操作只支持列表")
-            if index not in {"number","any"}: raise CompileError("列表索引必须为整数")
+            if index not in {"integer","any"}: raise CompileError("列表索引必须为整数")
             typ=base[5:-1]
         elif n.kind=="name":
             if n.value not in env: raise CompileError(f"变量尚未定义：{n.value}")
@@ -494,24 +502,27 @@ def check_types(nodes):
         elif n.kind in {"negate","logical_not"}:
             operand = infer(n.children[0], env)
             if n.kind == "negate":
-                if operand not in {"number", "any"}: raise CompileError("负号只支持数字")
-                typ = "number"
+                if not numeric(operand): raise CompileError("负号只支持数字")
+                typ = operand
             else:
                 if operand not in {"boolean", "any"}: raise CompileError("非运算只支持布尔值")
                 typ = "boolean"
         elif n.kind in {"add","subtract","multiply","divide","modulo"}:
             l,r=[infer(x,env) for x in n.children or []]
-            if n.kind=="add":
-                if l==r and l in {"number","string"}: typ=l
-                elif "any" in {l,r}: typ="any"
-                else: raise CompileError(f"加法类型不兼容：{l} + {r}")
+            if n.kind=="add" and l==r=="string":
+                typ="string"
+            elif numeric(l) and numeric(r):
+                typ="decimal" if n.kind=="divide" or "decimal" in {l,r} else ("any" if "any" in {l,r} else "integer")
+            elif "any" in {l,r}:
+                typ="any"
             else:
-                if l not in {"number","any"} or r not in {"number","any"}: raise CompileError("算术运算只支持数字")
-                typ="number"
+                if n.kind=="add": raise CompileError(f"加法类型不兼容：{l} + {r}")
+                raise CompileError("算术运算只支持数字")
         elif n.kind.startswith("compare_"):
             l,r=[infer(x,env) for x in n.children or []]
-            if l!=r and "any" not in {l,r}: raise CompileError("比较两侧类型不一致")
-            if n.kind not in {"compare_eq","compare_ne"} and l not in {"number","any"}: raise CompileError("大小比较只支持数字")
+            if not compatible(l,r): raise CompileError("比较两侧类型不一致")
+            if n.kind not in {"compare_eq","compare_ne"} and not (numeric(l) and numeric(r)):
+                raise CompileError("大小比较只支持数字")
             typ="boolean"
         else: raise CompileError(f"无法推导节点类型：{n.kind}")
         n.inferred_type=typ; return typ
@@ -527,10 +538,10 @@ def check_types(nodes):
                 list_type=local[st.value]
                 if not list_type.startswith("list["): raise CompileError(f"变量 {st.value} 不是列表")
                 index_type=infer(st.children[0],local)
-                if index_type not in {"number","any"}: raise CompileError("列表索引必须为整数")
+                if index_type not in {"integer","any"}: raise CompileError("列表索引必须为整数")
                 value_type=infer(st.children[1],local)
                 element_type=list_type[5:-1]
-                if value_type != element_type and "any" not in {value_type,element_type}:
+                if not compatible(element_type,value_type):
                     raise CompileError(f"列表元素类型不匹配：需要 {element_type}，得到 {value_type}")
                 st.inferred_type=list_type
             elif st.kind=="reassign":
@@ -538,9 +549,9 @@ def check_types(nodes):
                 if st.value not in local: raise CompileError(f"不能重新赋值尚未定义的变量：{st.value}")
                 assigned_type = infer(st.children[0], local)
                 previous_type = local[st.value]
-                if previous_type != assigned_type and "any" not in {previous_type, assigned_type}:
+                if not compatible(previous_type, assigned_type):
                     raise CompileError(f"变量 {st.value} 不能从 {previous_type} 改为 {assigned_type}")
-                st.inferred_type = previous_type if previous_type != "any" else assigned_type
+                st.inferred_type = ("decimal" if "decimal" in {previous_type,assigned_type} else assigned_type) if numeric(previous_type) and numeric(assigned_type) else (previous_type if previous_type != "any" else assigned_type)
                 local[st.value] = st.inferred_type
             elif st.kind=="show": st.inferred_type=infer(st.children[0],local)
             elif st.kind in {"if","while"}:
@@ -558,7 +569,6 @@ def check_types(nodes):
                     action = "跳出" if st.kind == "break" else "继续"
                     raise CompileError(f"{action}只能出现在循环内部")
             elif st.kind=="function": raise CompileError("函数定义只能出现在顶层")
-    # 多轮传播函数返回类型，避免前向调用把已知类型永久降级为 any。
     for _ in range(len(funcs) + 1):
         changed = False
         for name, fn in funcs.items():
