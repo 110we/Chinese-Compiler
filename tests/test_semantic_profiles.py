@@ -83,6 +83,27 @@ class SemanticProfileTests(unittest.TestCase):
             self.assertEqual(profiles["国"]["composition"]["status"], "registered")
             self.assertEqual(profiles["行"]["composition"]["status"], "unreviewed")
 
+    def test_links_word_level_readings_to_character_positions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("行\n", encoding="utf-8")
+            lexicon = root / "cedict.jsonl"
+            rows = [
+                {"entry_id":"CEDICT_XING","simplified":"行","traditional":"行","pinyin":"xing2","syllables":["xing2"],"definitions":["walk"],"source":"CC-CEDICT","source_url":"https://example.test/dict","source_release":"test","license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/"},
+                {"entry_id":"CEDICT_HANG","simplified":"行","traditional":"行","pinyin":"hang2","syllables":["hang2"],"definitions":["row"],"source":"CC-CEDICT","source_url":"https://example.test/dict","source_release":"test","license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/"},
+            ]
+            lexicon.write_text("".join(json.dumps(row, ensure_ascii=False)+"\n" for row in rows), encoding="utf-8")
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, lexicon_path=lexicon)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            composition = profile["composition"]
+            self.assertEqual(composition["word_reading_status"], "ambiguous")
+            self.assertTrue(composition["requires_context_for_reading"])
+            self.assertEqual({item["syllable"] for item in composition["word_readings"]}, {"xing2", "hang2"})
+            self.assertTrue(all(item["alignment_status"] == "aligned_by_character_position" for item in composition["word_readings"]))
+            self.assertTrue(all(item["position"] == 0 for item in composition["word_readings"]))
+
     def test_does_not_invent_programming_semantics(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

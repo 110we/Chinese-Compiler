@@ -21,6 +21,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
     zhss_entries = load_zhss_registry()['entries']
     words_by_character: dict[str, set[str]] = {}
     dictionary_entries_by_character: dict[str, dict[str, dict]] = {}
+    word_readings_by_character: dict[str, dict[tuple, dict]] = {}
     if lexicon_path:
         if not lexicon_path.is_file():
             raise ValueError(f"找不到中文词库：{lexicon_path}")
@@ -33,20 +34,43 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                 except json.JSONDecodeError as exc:
                     raise ValueError(f"词库第 {line_number} 行 JSON 无效：{exc}") from exc
                 words = {entry.get("simplified", ""), entry.get("traditional", "")} - {""}
-                for word in words:
-                    for character in word:
+                syllables = entry.get("syllables", [])
+                for word, form in ((entry.get("simplified", ""), "simplified"),
+                                   (entry.get("traditional", ""), "traditional")):
+                    if not word:
+                        continue
+                    aligned = len(word) == len(syllables)
+                    for position, character in enumerate(word):
                         words_by_character.setdefault(character, set()).add(word)
                         dictionary_entries_by_character.setdefault(character, {})[entry.get("entry_id", word)] = {
                             "entry_id": entry.get("entry_id"),
                             "simplified": entry.get("simplified", ""),
                             "traditional": entry.get("traditional", ""),
                             "pinyin": entry.get("pinyin", ""),
-                            "syllables": entry.get("syllables", []),
+                            "syllables": syllables,
                             "definitions": entry.get("definitions", []),
                             "source": entry.get("source", "CC-CEDICT"),
+                            "source_url": entry.get("source_url"),
                             "source_release": entry.get("source_release"),
                             "license": entry.get("license", "CC BY-SA 4.0"),
+                            "license_url": entry.get("license_url"),
                         }
+                        reading = {
+                            "word": word,
+                            "form": form,
+                            "position": position,
+                            "syllable": syllables[position] if aligned else None,
+                            "pinyin": entry.get("pinyin", ""),
+                            "alignment_status": "aligned_by_character_position" if aligned else "unresolved_length_mismatch",
+                            "entry_id": entry.get("entry_id"),
+                            "source": entry.get("source", "CC-CEDICT"),
+                            "source_url": entry.get("source_url"),
+                            "source_release": entry.get("source_release"),
+                            "license": entry.get("license", "CC BY-SA 4.0"),
+                            "license_url": entry.get("license_url"),
+                        }
+                        key = (reading["word"], reading["form"], position, reading["entry_id"])
+                        word_readings_by_character.setdefault(character, {})[key] = reading
     zhss_by_character: dict[str, list[dict]] = {}
     for entry in zhss_entries:
         zhss_by_character.setdefault(entry['character'], []).append(entry)
@@ -113,6 +137,20 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
                         dictionary_entries_by_character.get(character, {}).values(),
                         key=lambda item: (item["simplified"], item["pinyin"], item.get("entry_id") or ""),
                     ),
+                    "word_readings": sorted(
+                        word_readings_by_character.get(character, {}).values(),
+                        key=lambda item: (item["word"], item["form"], item["position"], item.get("entry_id") or ""),
+                    ),
+                    "word_reading_status": (
+                        "ambiguous" if len({item["syllable"] for item in word_readings_by_character.get(character, {}).values()
+                                            if item["syllable"] is not None}) > 1
+                        else "registered_candidates" if word_readings_by_character.get(character)
+                        else "unreviewed"
+                    ),
+                    "requires_context_for_reading": len({
+                        item["syllable"] for item in word_readings_by_character.get(character, {}).values()
+                        if item["syllable"] is not None
+                    }) > 1,
                     "matching": "longest_match",
                 },
                 "context_rules": [],

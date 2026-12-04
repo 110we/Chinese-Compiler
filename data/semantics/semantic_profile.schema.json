@@ -413,10 +413,114 @@
               },
               "license": {
                 "type": "string"
+              },
+              "source_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "additionalProperties": false
           }
+        },
+        "word_readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "word",
+              "form",
+              "position",
+              "syllable",
+              "pinyin",
+              "alignment_status",
+              "entry_id",
+              "source",
+              "source_url",
+              "source_release",
+              "license",
+              "license_url"
+            ],
+            "properties": {
+              "word": {
+                "type": "string",
+                "minLength": 1
+              },
+              "form": {
+                "enum": [
+                  "simplified",
+                  "traditional"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "syllable": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pinyin": {
+                "type": "string"
+              },
+              "alignment_status": {
+                "enum": [
+                  "aligned_by_character_position",
+                  "unresolved_length_mismatch"
+                ]
+              },
+              "entry_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_release": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license": {
+                "type": "string"
+              },
+              "license_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "word_reading_status": {
+          "enum": [
+            "unreviewed",
+            "registered_candidates",
+            "ambiguous"
+          ]
+        },
+        "requires_context_for_reading": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
