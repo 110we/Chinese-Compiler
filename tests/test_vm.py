@@ -370,6 +370,21 @@ class VirtualMachineTests(unittest.TestCase):
         self._assert_invalid_artifact([["HALT"], ["HALT"]])
         self._assert_invalid_artifact([["PUSH_CONST", 1], ["HALT"]])
 
+    def test_rejects_function_control_flow_falling_into_halt(self):
+        self._assert_invalid_artifact([
+            ["CALL", 3, []],
+            ["STORE_NAME", "结果"],
+            ["JUMP", 5],
+            ["JUMP", 4],
+            ["JUMP", 5],
+            ["HALT"],
+        ])
+
+    def test_rejects_return_from_main_control_flow(self):
+        self._assert_invalid_artifact([
+            ["PUSH_CONST", 1], ["RETURN"], ["HALT"]
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

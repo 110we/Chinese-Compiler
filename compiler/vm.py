@@ -198,36 +198,57 @@ def _validate_instructions(instructions: object) -> None:
             ):
                 raise VMError("CALL 参数名称无效或重复")
             calls.append(target)
-    # 对主程序和每个可调用入口做控制流栈深度分析；CALL 的函数体单独作为入口验证。
-    roots={0,*calls}
-    seen_depth={}
-    work=[(root,0) for root in roots]
-    while work:
-        pc,depth=work.pop()
-        if pc<0 or pc>=len(instructions): raise VMError("控制流跳出字节码范围")
-        if pc in seen_depth:
-            if seen_depth[pc]!=depth: raise VMError(f"控制流在第 {pc+1} 条指令处栈深度不一致")
-            continue
-        seen_depth[pc]=depth
-        op,*args=instructions[pc]
-        if op=="CALL":
-            effect=1-len(args[1])
-        elif op=="MAKE_LIST":
-            effect=1-args[0]
-        else:
-            effect={"PUSH_CONST":1,"MAKE_LIST":0,"GET_INDEX":-1,"SET_INDEX":-2,"LOAD_NAME":1,"STORE_NAME":-1,"NEG":0,"NOT":0,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,"MOD":-1,
-              "EQ":-1,"NE":-1,"LT":-1,"LE":-1,"GT":-1,"GE":-1,"JUMP":0,"JUMP_IF_FALSE":-1,
-              "RETURN":-1,"PRINT":-1,"HALT":0}[op]
-        after=depth+effect
-        if after<0: raise VMError(f"第 {pc+1} 条指令会导致运行栈下溢")
-        if op=="HALT":
-            if pc!=len(instructions)-1 or after!=0: raise VMError("HALT 必须位于末尾且运行栈为空")
-            continue
-        if op=="RETURN": continue
-        if op=="JUMP": work.append((args[0],after)); continue
-        if op=="JUMP_IF_FALSE": work.append((args[0],after))
-        if op=="CALL": pass
-        work.append((pc+1,after))
+    # 主程序与函数入口分别验证，不能让函数路径借道 HALT 终止整个 VM。
+    roots=[(0,False), *((target,True) for target in calls)]
+    for root,is_function in roots:
+        work=[(root,0)]
+        seen_depth={}
+        reached_terminal=False
+        while work:
+            pc,depth=work.pop()
+            if pc<0 or pc>=len(instructions):
+                raise VMError("控制流跳出字节码范围")
+            if pc in seen_depth:
+                if seen_depth[pc]!=depth:
+                    raise VMError(f"控制流在第 {pc+1} 条指令处栈深度不一致")
+                continue
+            seen_depth[pc]=depth
+            op,*args=instructions[pc]
+            if op=="CALL":
+                effect=1-len(args[1])
+            elif op=="MAKE_LIST":
+                effect=1-args[0]
+            else:
+                effect={"PUSH_CONST":1,"LOAD_NAME":1,"GET_INDEX":-1,"SET_INDEX":-2,
+                    "STORE_NAME":-1,"NEG":0,"NOT":0,"ADD":-1,"SUB":-1,"MUL":-1,
+                    "DIV":-1,"MOD":-1,"EQ":-1,"NE":-1,"LT":-1,"LE":-1,
+                    "GT":-1,"GE":-1,"JUMP":0,"JUMP_IF_FALSE":-1,
+                    "RETURN":-1,"PRINT":-1,"HALT":0}[op]
+            after=depth+effect
+            if after<0:
+                raise VMError(f"第 {pc+1} 条指令会导致运行栈下溢")
+            if op=="HALT":
+                if is_function:
+                    raise VMError("函数控制流不能到达 HALT；必须通过 RETURN 返回")
+                if pc!=len(instructions)-1 or after!=0:
+                    raise VMError("HALT 必须位于末尾且运行栈为空")
+                reached_terminal=True
+                continue
+            if op=="RETURN":
+                if not is_function:
+                    raise VMError("主程序控制流不能执行 RETURN")
+                reached_terminal=True
+                continue
+            if op=="JUMP":
+                work.append((args[0],after))
+                continue
+            if op=="JUMP_IF_FALSE":
+                work.append((args[0],after))
+            if pc+1>=len(instructions):
+                raise VMError("函数控制流缺少 RETURN" if is_function else "程序缺少 HALT")
+            work.append((pc+1,after))
+        if not reached_terminal:
+            raise VMError("函数入口没有可达的 RETURN" if is_function else "主程序没有可达的 HALT")
     if instructions[-1][0]!="HALT": raise VMError("字节码必须以 HALT 结束")
 
 

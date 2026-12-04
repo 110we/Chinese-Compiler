@@ -38,7 +38,7 @@ fn parse_constant(v:&Value)->Result<VmValue,VmError>{
 }
 fn validate(code:&[Instruction])->Result<(),VmError>{
     if code.is_empty(){return Err(fail("字节码 instructions 必须是非空数组"))}
-    let mut roots=vec![0usize];
+    let mut roots=Vec::new();
     for (i,row) in code.iter().enumerate(){
         if row.is_empty(){return Err(fail(format!("第 {} 条指令结构错误",i+1)))}
         let op=row[0].as_str().ok_or_else(||fail("操作码必须是字符串"))?;
@@ -77,39 +77,62 @@ fn validate(code:&[Instruction])->Result<(),VmError>{
             _=>{}
         }
     }
-    let mut q:VecDeque<(usize,i64)>=roots.into_iter().map(|x|(x,0)).collect();
-    let mut depths:HashMap<usize,i64>=HashMap::new();
-    while let Some((pc,depth))=q.pop_front(){
-        if pc>=code.len(){return Err(fail("控制流跳出字节码范围"))}
-        if let Some(old)=depths.get(&pc){if *old!=depth{return Err(fail(format!("第 {} 条指令栈深度不一致",pc+1)))}else{continue}}
-        depths.insert(pc,depth);
-        let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
-        let effect:i64=match op{
-            "PUSH_CONST"|"LOAD_NAME"=>1,
-            "MAKE_LIST"=>{
-                let count=i64::try_from(args[0].as_u64().unwrap()).map_err(|_|fail("MAKE_LIST 元素数量超出虚拟机范围"))?;
-                1i64.checked_sub(count).ok_or_else(||fail("MAKE_LIST 栈效应溢出"))?
-            },
-            "GET_INDEX"=>-1,
-            "SET_INDEX"=>-2,
-            "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
-            "NEG"|"NOT"=>0,
-            "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
-            "CALL"=>{
-                let count=i64::try_from(args[1].as_array().unwrap().len()).map_err(|_|fail("CALL 参数数量超出虚拟机范围"))?;
-                1i64.checked_sub(count).ok_or_else(||fail("CALL 栈效应溢出"))?
-            },
-            _=>0
-        };
-        let after=depth.checked_add(effect).ok_or_else(||fail("字节码栈深度溢出"))?;
-        if after<0{return Err(fail(format!("第 {} 条指令运行栈下溢",pc+1)))}
-        match op{
-            "HALT"=>{if pc+1!=code.len()||after!=0{return Err(fail("HALT 必须在末尾且栈为空"))}}
-            "RETURN"=>{}
-            "JUMP"=>q.push_back((args[0].as_u64().unwrap() as usize,after)),
-            "JUMP_IF_FALSE"=>{q.push_back((args[0].as_u64().unwrap() as usize,after));if pc+1<code.len(){q.push_back((pc+1,after))}}
-            _=>{if pc+1<code.len(){q.push_back((pc+1,after))}else{return Err(fail("程序缺少 HALT"))}}
+    roots.sort_unstable();roots.dedup();
+    let mut entries=vec![(0usize,false)];
+    entries.extend(roots.into_iter().map(|target|(target,true)));
+    for (root,is_function) in entries{
+        let mut q:VecDeque<(usize,i64)>=VecDeque::from([(root,0)]);
+        let mut depths:HashMap<usize,i64>=HashMap::new();
+        let mut reached_terminal=false;
+        while let Some((pc,depth))=q.pop_front(){
+            if pc>=code.len(){return Err(fail("控制流跳出字节码范围"))}
+            if let Some(old)=depths.get(&pc){
+                if *old!=depth{return Err(fail(format!("第 {} 条指令栈深度不一致",pc+1)))}
+                continue
+            }
+            depths.insert(pc,depth);
+            let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
+            let effect:i64=match op{
+                "PUSH_CONST"|"LOAD_NAME"=>1,
+                "MAKE_LIST"=>{
+                    let count=i64::try_from(args[0].as_u64().unwrap()).map_err(|_|fail("MAKE_LIST 元素数量超出虚拟机范围"))?;
+                    1i64.checked_sub(count).ok_or_else(||fail("MAKE_LIST 栈效应溢出"))?
+                },
+                "GET_INDEX"=>-1,"SET_INDEX"=>-2,
+                "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
+                "NEG"|"NOT"=>0,
+                "ADD"|"SUB"|"MUL"|"DIV"|"MOD"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
+                "CALL"=>{
+                    let count=i64::try_from(args[1].as_array().unwrap().len()).map_err(|_|fail("CALL 参数数量超出虚拟机范围"))?;
+                    1i64.checked_sub(count).ok_or_else(||fail("CALL 栈效应溢出"))?
+                },
+                _=>0
+            };
+            let after=depth.checked_add(effect).ok_or_else(||fail("字节码栈深度溢出"))?;
+            if after<0{return Err(fail(format!("第 {} 条指令运行栈下溢",pc+1)))}
+            match op{
+                "HALT"=>{
+                    if is_function{return Err(fail("函数控制流不能到达 HALT；必须通过 RETURN 返回"))}
+                    if pc+1!=code.len()||after!=0{return Err(fail("HALT 必须在末尾且栈为空"))}
+                    reached_terminal=true;
+                },
+                "RETURN"=>{
+                    if !is_function{return Err(fail("主程序控制流不能执行 RETURN"))}
+                    reached_terminal=true;
+                },
+                "JUMP"=>q.push_back((args[0].as_u64().unwrap() as usize,after)),
+                "JUMP_IF_FALSE"=>{
+                    q.push_back((args[0].as_u64().unwrap() as usize,after));
+                    if pc+1>=code.len(){return Err(fail(if is_function{"函数控制流缺少 RETURN"}else{"程序缺少 HALT"}))}
+                    q.push_back((pc+1,after));
+                },
+                _=>{
+                    if pc+1>=code.len(){return Err(fail(if is_function{"函数控制流缺少 RETURN"}else{"程序缺少 HALT"}))}
+                    q.push_back((pc+1,after));
+                }
+            }
         }
+        if !reached_terminal{return Err(fail(if is_function{"函数入口没有可达的 RETURN"}else{"主程序没有可达的 HALT"}))}
     }
     if code.last().and_then(|r|r.first()).and_then(Value::as_str)!=Some("HALT"){return Err(fail("字节码必须以 HALT 结束"))}
     Ok(())
@@ -404,4 +427,23 @@ mod tests{
    assert!(validate(&p).is_ok());
  }
  #[test]fn rejects_stack_underflow(){let p=vec![row(vec![s("PRINT")]),row(vec![s("HALT")])];assert!(validate(&p).is_err())}
+ #[test]fn rejects_function_control_flow_falling_into_halt(){
+   let code=vec![
+     row(vec![s("CALL"),Value::from(3),Value::Array(vec![])]),
+     row(vec![s("STORE_NAME"),s("结果")]),
+     row(vec![s("JUMP"),Value::from(5)]),
+     row(vec![s("JUMP"),Value::from(4)]),
+     row(vec![s("JUMP"),Value::from(5)]),
+     row(vec![s("HALT")]),
+   ];
+   assert!(validate(&code).unwrap_err().0.contains("函数控制流"));
+ }
+ #[test]fn rejects_return_from_main_control_flow(){
+   let code=vec![
+     row(vec![s("PUSH_CONST"),Value::from(1)]),
+     row(vec![s("RETURN")]),
+     row(vec![s("HALT")]),
+   ];
+   assert!(validate(&code).unwrap_err().0.contains("主程序控制流"));
+ }
 }
