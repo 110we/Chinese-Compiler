@@ -116,7 +116,7 @@ def build_semantic_profiles(output: Path, hanzi_path: Path | None = None,
             properties = unihan.get(record["codepoint"], {})
             ids_records = []
             for item in usource_ids.get(record["codepoint"], []):
-                if item.get("relation_type") == "related_to_u_source_id":
+                if item.get("relation_type"):
                     parsed_structure = {
                         "status": "unparsed",
                         "reason": "related_source_entry",
