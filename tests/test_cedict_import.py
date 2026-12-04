@@ -46,7 +46,7 @@ class CedictImportTests(unittest.TestCase):
             root = Path(directory)
             source = root / "cedict.txt.gz"
             with gzip.open(source, "wt", encoding="utf-8") as stream:
-                stream.write("#! date=2026-12-02\\n中國 中国 [Zhong1 guo2] /China/\\n")
+                stream.write("#! date=2026-12-02\n中國 中国 [Zhong1 guo2] /China/\n")
             output = root / "lexicon.jsonl"
             report = import_cedict(source, output)
             self.assertEqual(report["entries"], 1)
