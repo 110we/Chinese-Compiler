@@ -40,11 +40,19 @@ def load_registry_from_data(registry: dict) -> dict:
 def validate_registry(registry: dict) -> dict:
     if not isinstance(registry, dict) or not isinstance(registry.get("keywords"), dict):
         raise CompileError("语义注册表格式错误：缺少 keywords 对象")
+    # 这些 token 必须与词法分析器和 Parser 的真实语法入口保持一致。
+    supported_tokens = {
+        "VAR", "SHOW", "IF", "ELSE", "WHILE", "FUNCTION", "RETURN",
+        "TRUE", "FALSE", "NULL", "NOT", "AND", "OR", "BREAK", "CONTINUE",
+    }
     single_characters = registry.get("single_characters", {})
     if not isinstance(single_characters, dict):
         raise CompileError("语义注册表格式错误：single_characters 必须是对象")
     for character, definition in single_characters.items():
-        if len(character) != 1 or not isinstance(definition, dict):
+        if (
+            not isinstance(character, str) or len(character) != 1
+            or 0xD800 <= ord(character) <= 0xDFFF
+        ) or not isinstance(definition, dict):
             raise CompileError(f"单字语义定义无效：{character!r}")
         if definition.get("status", "未定义") not in {"未定义", "candidate", "active", "deprecated"}:
             raise CompileError(f"单字 {character!r} 的语义状态无效")
@@ -54,20 +62,29 @@ def validate_registry(registry: dict) -> dict:
             raise CompileError(f"单字 {character!r} 的读音/含义选项必须是数组")
         reading_ids = set()
         for option in readings:
-            if not isinstance(option, dict) or not option.get("id") or not option.get("pinyin"):
+            if (
+                not isinstance(option, dict)
+                or not isinstance(option.get("id"), str) or not option["id"]
+                or not isinstance(option.get("pinyin"), str) or not option["pinyin"]
+                or option.get("status", "candidate") not in {"candidate", "active", "deprecated"}
+            ):
                 raise CompileError(f"单字 {character!r} 存在无效读音选项")
             if option["id"] in reading_ids:
                 raise CompileError(f"单字 {character!r} 的读音选项 ID 重复：{option['id']}")
             reading_ids.add(option["id"])
         meaning_ids = set()
         for option in meanings:
-            if not isinstance(option, dict) or not option.get("id") or not option.get("meaning"):
+            if (
+                not isinstance(option, dict)
+                or not isinstance(option.get("id"), str) or not option["id"]
+                or not isinstance(option.get("meaning"), str) or not option["meaning"]
+            ):
                 raise CompileError(f"单字 {character!r} 存在无效含义选项")
             if option.get("status") not in {"candidate", "active", "deprecated"}:
                 raise CompileError(f"单字 {character!r} 的含义状态无效")
             token = option.get("token")
-            if token is not None and (not isinstance(token, str) or not token):
-                raise CompileError(f"单字 {character!r} 的 token 定义无效")
+            if token is not None and token not in supported_tokens:
+                raise CompileError(f"单字 {character!r} 使用了不受支持的 token：{token!r}")
             codegen = option.get("codegen")
             if codegen is not None:
                 if not isinstance(codegen, dict) or codegen.get("target") != "ZHBC":
@@ -84,12 +101,16 @@ def validate_registry(registry: dict) -> dict:
         }:
             raise CompileError(f"单字 {character!r} 的选择策略无效")
     for word, definition in registry["keywords"].items():
-        if not word or not isinstance(definition, dict):
+        if not isinstance(word, str) or not word or not isinstance(definition, dict):
             raise CompileError(f"语义注册表关键字定义无效：{word!r}")
-        if definition.get("status") != "active":
+        status = definition.get("status", "candidate")
+        if status not in {"candidate", "active", "deprecated"}:
+            raise CompileError(f"关键字 {word!r} 的状态无效：{status!r}")
+        if status != "active":
             continue
-        if not isinstance(definition.get("token"), str):
-            raise CompileError(f"关键字 {word!r} 缺少 token 类型")
+        token = definition.get("token")
+        if token not in supported_tokens:
+            raise CompileError(f"关键字 {word!r} 使用了不受支持的 token：{token!r}")
     return registry
 
 

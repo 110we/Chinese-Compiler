@@ -277,6 +277,49 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(tokens[1].kind, "IDENT")
         self.assertEqual(tokens[1].value, "名称")
 
+
+    def test_registry_rejects_unknown_keyword_token(self):
+        registry = compiler.load_registry()
+        registry["keywords"]["执行"] = {
+            "token": "EXECUTE",
+            "status": "active",
+        }
+        with self.assertRaisesRegex(compiler.CompileError, "不受支持的 token"):
+            compiler.load_registry_from_data(registry)
+
+    def test_registry_rejects_unknown_single_character_token(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["显"] = {
+            "status": "active",
+            "reading_options": [],
+            "meaning_options": [{
+                "id": "unknown",
+                "meaning": "测试",
+                "status": "active",
+                "token": "EXECUTE",
+            }],
+        }
+        with self.assertRaisesRegex(compiler.CompileError, "不受支持的 token"):
+            compiler.load_registry_from_data(registry)
+
+    def test_registry_rejects_surrogate_character_key(self):
+        registry = compiler.load_registry()
+        registry["single_characters"][chr(0xD800)] = {"status": "candidate"}
+        with self.assertRaisesRegex(compiler.CompileError, "单字语义定义无效"):
+            compiler.load_registry_from_data(registry)
+
+    def test_registry_rejects_malformed_reading_status(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["行"]["reading_options"][0]["status"] = "enabled"
+        with self.assertRaisesRegex(compiler.CompileError, "无效读音选项"):
+            compiler.load_registry_from_data(registry)
+
+    def test_registry_rejects_invalid_keyword_status(self):
+        registry = compiler.load_registry()
+        registry["keywords"]["显示"]["status"] = "enabled"
+        with self.assertRaisesRegex(compiler.CompileError, "关键字 .* 状态无效"):
+            compiler.load_registry_from_data(registry)
+
     def test_invalid_duplicate_reading_option_is_rejected(self):
         registry = compiler.load_registry()
         registry["single_characters"]["行"]["reading_options"].append(
