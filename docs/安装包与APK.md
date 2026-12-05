@@ -8,14 +8,14 @@
 |---|---|---|
 | Linux x86_64 | Debian/Ubuntu `.deb`、通用 Linux `.tar.gz` | 独立 `zhong` 命令，不要求预装 Python |
 | Windows x64 | `zhong-windows-setup.exe`、独立 `zhong.exe` | 安装向导或直接运行 |
-| Android 独立应用 | `zhong-android-standalone-debug.apk` | 内置 Python 3.12、编译器、数据文件和中文 VM |
-| Android Termux 助手 | `zhong-termux-launcher-debug.apk` | 通过 Termux RUN_COMMAND 接口安装/调用 Termux 中的编译器 |
+| Android 独立应用 | `zhong-android-standalone-0.2.0-debug.apk` | 内置 Python 3.12、编译器、数据文件和中文 VM |
+| Android Termux 助手 | `zhong-termux-launcher-0.2.0-debug.apk` | 通过 Termux RUN_COMMAND 接口安装/调用 Termux 中的编译器 |
 
 ## Linux
 
 Debian/Ubuntu 安装：
 
-    sudo apt install ./zhong_0.1.0_amd64.deb
+    sudo apt install ./zhong_0.2.0_amd64.deb
     zhong 环境
     zhong 运行 examples/hello.zhong
 
