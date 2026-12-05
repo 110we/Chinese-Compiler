@@ -342,7 +342,7 @@ class MainActivity : Activity() {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (!isLandscape) {
             sourceEditor.visibility = if (opening) View.GONE else View.VISIBLE
-            lookupPanel.layoutParams = lookupPanel.layoutParams.apply {
+            lookupPanel.layoutParams = (lookupPanel.layoutParams as ViewGroup.MarginLayoutParams).apply {
                 width = ViewGroup.LayoutParams.MATCH_PARENT
                 leftMargin = 0
             }
@@ -375,7 +375,7 @@ class MainActivity : Activity() {
         })
         lookupQueryInput = EditText(this).apply {
             hint = "例如：显示、行、xíng、+"
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(Color.rgb(230, 236, 245))
             setHintTextColor(Color.rgb(125, 140, 160))
