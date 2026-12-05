@@ -122,6 +122,7 @@ class MainActivity : Activity() {
     private lateinit var lookupPanel: LinearLayout
     private lateinit var lookupQueryInput: EditText
     private lateinit var lookupResultsView: TextView
+    private lateinit var editorFileTitle: TextView
     private lateinit var python: Python
     private lateinit var compilerDataDirectory: File
     private var openedDocumentUri: android.net.Uri? = null
@@ -307,6 +308,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         editorHeader.addView(label("ZHONG", 9f, Color.rgb(115, 155, 205)))
         editorColumn.addView(editorHeader)
+        editorFileTitle = editorHeader.getChildAt(0) as TextView
 
         val editorPreferences = getSharedPreferences("zhong-editor", MODE_PRIVATE)
         val projectDirectory = projectFilesDirectory()
@@ -315,7 +317,7 @@ class MainActivity : Activity() {
         require(initialFile.parentFile == projectDirectory.canonicalFile) { "项目文件路径无效" }
         if (!initialFile.exists()) initialFile.writeText(editorPreferences.getString("draft", controlFlowSample) ?: controlFlowSample, Charsets.UTF_8)
         currentProjectFile = initialFile
-        (editorHeader.getChildAt(0) as? TextView)?.text = "● ${initialFile.name}"
+        (editorFileTitle.text = "● ${initialFile.name}"
         val restoredDraft = editorPreferences.getString("draft", initialFile.readText(Charsets.UTF_8)) ?: controlFlowSample
         sourceEditor = CodeEditor(this).apply {
             setText(restoredDraft)
@@ -932,7 +934,7 @@ class MainActivity : Activity() {
                             } else {
                                 created.writeText("", Charsets.UTF_8)
                                 currentProjectFile = created
-                                (editorHeader.getChildAt(0) as? TextView)?.text = "● ${created.name}"
+                                (editorFileTitle.text = "● ${created.name}"
                                 getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().putString("active_file", created.name).apply()
                                 sourceEditor.setText("")
                                 statusView.text = "已创建：${created.name}"
@@ -943,7 +945,7 @@ class MainActivity : Activity() {
                     runCatching { selected.readText(Charsets.UTF_8) }
                         .onSuccess { content ->
                             currentProjectFile = selected
-                            (editorHeader.getChildAt(0) as? TextView)?.text = "● ${selected.name}"
+                            (editorFileTitle.text = "● ${selected.name}"
                             getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().putString("active_file", selected.name).putString("draft", content).apply()
                             sourceEditor.setText(content)
                             statusView.text = "已打开项目文件：${selected.name}"
@@ -956,7 +958,7 @@ class MainActivity : Activity() {
                 if (selected != null && selected.exists()) {
                     if (selected.delete()) {
                         currentProjectFile = null
-                        (editorHeader.getChildAt(0) as? TextView)?.text = "● main.zhong"
+                        (editorFileTitle.text = "● main.zhong"
                         getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().remove("active_file").apply()
                         sourceEditor.setText("")
                         statusView.text = "当前文件已删除"
