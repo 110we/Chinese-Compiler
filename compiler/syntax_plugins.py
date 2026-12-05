@@ -11,6 +11,8 @@ PLUGIN_ID = re.compile(r"^[a-z][a-z0-9_-]{1,47}$")
 SUPPORTED_TOKENS = {
     "VAR", "SHOW", "IF", "ELSE", "WHILE", "FUNCTION", "RETURN",
     "TRUE", "FALSE", "NULL", "NOT", "AND", "OR", "BREAK", "CONTINUE",
+    "EQUAL", "EQEQ", "NE", "LT", "LE", "GT", "GE", "PLUS", "MINUS",
+    "STAR", "SLASH", "PERCENT",
 }
 
 
