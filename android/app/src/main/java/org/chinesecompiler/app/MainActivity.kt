@@ -744,18 +744,18 @@ class MainActivity : Activity() {
                         ?: throw IllegalStateException("无法读取所选文件")
                     openedDocumentUri = uri
                     sourceEditor.setText(content)
-                    statusView.text = "已打开文件：\${uri.lastPathSegment ?: "main.zhong"}"
+                    statusView.text = "已打开文件：${uri.lastPathSegment ?: "main.zhong"}"
                 }
                 saveDocumentRequestCode -> {
                     contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
                         it.write(sourceEditor.text.toString())
                     } ?: throw IllegalStateException("无法写入所选文件")
                     openedDocumentUri = uri
-                    statusView.text = "已保存：\${uri.lastPathSegment ?: "main.zhong"}"
+                    statusView.text = "已保存：${uri.lastPathSegment ?: "main.zhong"}"
                 }
             }
         } catch (error: Exception) {
-            statusView.text = "文件操作失败：\${error.message ?: error.javaClass.simpleName}"
+            statusView.text = "文件操作失败：${error.message ?: error.javaClass.simpleName}"
         }
     }
 
