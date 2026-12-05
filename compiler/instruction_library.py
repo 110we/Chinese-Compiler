@@ -122,6 +122,43 @@ def _zhss_by_character() -> dict[str, list[dict]]:
 def _word_pinyin(word: str, learning: dict) -> str:
     return " ".join("/".join(learning.get("characters", {}).get(c, {}).get("pinyin", [])) or "待补充" for c in word)
 
+
+def _dictionary_word_entries(word: str, profiles: dict[str, dict]) -> list[dict]:
+    """从逐字档案聚合命中的 CC-CEDICT 词条，保留多音、多义候选。"""
+    entries = {}
+    for character in word:
+        profile = profiles.get(character, {})
+        for item in profile.get("composition", {}).get("dictionary_entries", []):
+            if word not in {item.get("simplified"), item.get("traditional")}:
+                continue
+            key = item.get("entry_id") or json.dumps(
+                [item.get("simplified"), item.get("traditional"), item.get("pinyin"), item.get("definitions", [])],
+                ensure_ascii=False, sort_keys=True,
+            )
+            entries[key] = item
+    return list(entries.values())
+
+def _dictionary_word_entry(word: str, entries: list[dict]) -> dict:
+    readings = list(dict.fromkeys(item.get("pinyin", "") for item in entries if item.get("pinyin")))
+    meanings = list(dict.fromkeys(
+        meaning for item in entries for meaning in item.get("definitions", []) if meaning
+    ))
+    return {
+        "word": word,
+        "kind": "词典词条",
+        "pinyin": "；".join(readings) if readings else "词语读音待补充",
+        "character_meaning": "；".join(meanings) if meanings else "词典释义待补充",
+        "meaning": "；".join(meanings) if meanings else "词典释义待补充",
+        "programming_language": "中文原生编程语言（ZHONG）",
+        "programming_semantics": "普通词典词条，不是编程指令",
+        "programming_meaning": "该词目前没有被登记为 ZHONG 编程指令。",
+        "how_to_write": "普通词语不能直接作为指令；请使用查询结果中标记为 active 的编译器关键字。",
+        "example": "",
+        "dictionary_entries": entries,
+        "dictionary_sources": list(dict.fromkeys(item.get("source", "CC-CEDICT") for item in entries)),
+        "status": "词典资料",
+    }
+
 def _syntax_for(word: str, token: str | None) -> str:
     patterns = {"变量":"变量 名称 = 表达式","显示":"显示(表达式)","打印":"打印(表达式)","若":"若 (条件) { 语句 }","如果":"如果 (条件) { 语句 }","否则":"否则 { 语句 }","循环":"循环 (条件) { 语句 }","函数":"函数 函数名(参数) { 语句 }","返回":"返回 表达式","真":"变量 开关 = 真","假":"变量 开关 = 假","且":"条件一 且 条件二","或":"条件一 或 条件二","非":"非 条件","跳出":"跳出","继续":"继续"}
     return patterns.get(word, {"VAR":"变量 名称 = 表达式","SHOW":"显示(表达式)","IF":"若 (条件) { 语句 }","ELSE":"否则 { 语句 }","WHILE":"循环 (条件) { 语句 }","FUNCTION":"函数 函数名(参数) { 语句 }","RETURN":"返回 表达式"}.get(token or "", "请结合示例与当前语法规范使用。"))
@@ -159,11 +196,19 @@ def search_instruction(query: str) -> list[dict]:
         if key not in seen: seen.add(key); results.append(item)
     for word,definition in registry.get("keywords",{}).items():
         item=_entry(word,definition,"关键字/指令",learning)
+        dictionary_entries=_dictionary_word_entries(word,profiles)
+        if dictionary_entries:
+            item["dictionary_entries"]=dictionary_entries
+            item["dictionary_readings"]=list(dict.fromkeys(x.get("pinyin","") for x in dictionary_entries if x.get("pinyin")))
+            item["dictionary_meanings"]=list(dict.fromkeys(m for x in dictionary_entries for m in x.get("definitions",[]) if m))
         searchable=" ".join((word,str(item["token"]),str(item["meaning"]),item["pinyin"],item["character_meaning"],item["how_to_write"],item["example"]))
         if query==word or (len(query)>1 and (query in searchable or word in query)) or query==item["token"] or (normalized and normalized in _normalize_pinyin(item["pinyin"])): add(item)
     for word,definition in registry.get("operators",{}).items():
         item=_entry(word,definition,"运算符",learning)
         if query==word or query in str(item["meaning"]): add(item)
+    dictionary_entries=_dictionary_word_entries(query,profiles) if len(query)>1 else []
+    if dictionary_entries:
+        add(_dictionary_word_entry(query,dictionary_entries))
     single=registry.get("single_characters",{})
     for char in sorted(set(single)|set(zhss)|set(learning.get("characters",{}))):
         item=_single_character_entry(char,single.get(char),learning,zhss,profiles.get(char))
