@@ -158,49 +158,90 @@ def validate_backend_identifier(name: str, label: str = "标识符") -> None:
 
 
 def normalize_natural_syntax(source: str) -> str:
-    """将有限、无歧义的自然中文语句糖衣转换为 0.2 语法；不做自由文本猜测。"""
+    """将有限、无歧义的自然中文语句糖衣转换为 0.2 语法；不猜测自由文本。"""
     comparison = {
         "等于": "==", "不等于": "!=", "小于等于": "<=",
         "大于等于": ">=", "小于": "<", "大于": ">",
     }
+    declared_types = {
+        "整数": "integer", "小数": "decimal", "文本": "string",
+        "字符串": "string", "布尔": "boolean", "布尔值": "boolean",
+        "逻辑值": "boolean", "列表": "list",
+    }
+
+    def literal_type(expression: str) -> str | None:
+        value = expression.strip()
+        if re.fullmatch(r"-?\d+", value):
+            return "integer"
+        if re.fullmatch(r"-?(?:\d+\.\d*|\d*\.\d+)", value):
+            return "decimal"
+        if len(value) >= 2 and value[0] in {"'", '"'} and value[-1] == value[0]:
+            return "string"
+        if value in {"真", "假", "真值", "假值"}:
+            return "boolean"
+        if value == "空":
+            return "null"
+        if value.startswith("[") and value.endswith("]"):
+            return "list"
+        return None
+
     output = []
     for line in source.splitlines(keepends=True):
-        ending = "\\n" if line.endswith("\\n") else ""
-        body = line[:-1] if ending else line
+        ending = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+        body = line[:-len(ending)] if ending else line
         if not body.strip() or body.lstrip().startswith("#"):
             output.append(line)
             continue
-        match = re.fullmatch(
-            r"(\\s*)(整数|小数|文本|字符串|布尔|布尔值|逻辑值|列表)\\s+([\\w]+)\\s+为\\s+(.+?)\\s*",
+
+        declaration = re.fullmatch(
+            r"(\s*)(整数|小数|文本|字符串|布尔|布尔值|逻辑值|列表)\s+([\w]+)\s+为\s+(.+?)\s*",
             body,
         )
-        if match:
-            indent, _type_name, name, expression = match.groups()
+        if declaration:
+            indent, type_name, name, expression = declaration.groups()
+            expected = declared_types[type_name]
+            actual = literal_type(expression)
+            compatible = actual == expected or (expected == "decimal" and actual == "integer")
+            if actual is not None and not compatible:
+                raise CompileError(
+                    f"变量 {name} 声明为 {expected}，但初始化值类型为 {actual}"
+                )
             body = f"{indent}变量 {name} = {expression}"
         else:
-            match = re.fullmatch(r"(\\s*)变量\\s+([\\w]+)\\s+为\\s+(.+?)\\s*", body)
-            if match:
-                indent, name, expression = match.groups()
+            declaration = re.fullmatch(r"(\s*)变量\s+([\w]+)\s+为\s+(.+?)\s*", body)
+            if declaration:
+                indent, name, expression = declaration.groups()
                 body = f"{indent}变量 {name} = {expression}"
-        condition = re.fullmatch(r"(\\s*)(如果|当)\\s+(.+?)\\s+(不等于|小于等于|大于等于|等于|小于|大于)\\s+(.+?)\\s*\\{\\s*", body)
+
+        condition = re.fullmatch(
+            r"(\s*)(如果|当)\s+(.+?)\s+(不等于|小于等于|大于等于|等于|小于|大于)\s+(.+?)\s*\{\s*",
+            body,
+        )
         if condition:
             indent, keyword_text, left, operator, right = condition.groups()
             statement = "若" if keyword_text == "如果" else "循环"
             body = f"{indent}{statement} ({left} {comparison[operator]} {right}) {{"
         else:
-            condition = re.fullmatch(r"(\\s*)(如果|当)\\s+(.+?)\\s*\\{\\s*", body)
+            condition = re.fullmatch(r"(\s*)(如果|当)\s+(.+?)\s*\{\s*", body)
             if condition:
                 indent, keyword_text, expression = condition.groups()
                 statement = "若" if keyword_text == "如果" else "循环"
                 body = f"{indent}{statement} ({expression}) {{"
-        update = re.fullmatch(r"(\\s*)([\\w]+)\\s+(加|减)\\s+(.+?)\\s*", body)
+
+        update = re.fullmatch(r"(\s*)([\w]+)\s+(加|减)\s+(.+?)\s*", body)
         if update:
             indent, name, operator, expression = update.groups()
             symbol = "+" if operator == "加" else "-"
             body = f"{indent}{name} = {name} {symbol} {expression}"
+
+        output_statement = re.fullmatch(r"(\s*)(打印|显示)\s+(.+?)\s*", body)
+        if output_statement:
+            indent, keyword_text, expression = output_statement.groups()
+            if not expression.startswith("("):
+                body = f"{indent}{keyword_text}({expression})"
+
         output.append(body + ending)
     return "".join(output)
-
 
 def tokenize(source: str, registry: dict | None = None) -> list[Token]:
     source = normalize_natural_syntax(source)
