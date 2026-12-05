@@ -112,6 +112,9 @@ class MainActivity : Activity() {
     private lateinit var lookupResultsView: TextView
     private lateinit var python: Python
     private lateinit var compilerDataDirectory: File
+    private var openedDocumentUri: android.net.Uri? = null
+    private val openDocumentRequestCode = 4201
+    private val saveDocumentRequestCode = 4202
     private val semanticProfileRequestCode = 4107
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
@@ -220,6 +223,8 @@ class MainActivity : Activity() {
         })
         brand.addView(label("ZHONG  /  WORKSPACE", 9f, Color.rgb(125, 145, 170)))
         topBar.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topBar.addView(smallButton("打开") { openSourceDocument() })
+        topBar.addView(smallButton("保存") { saveSourceDocument() })
         topBar.addView(smallButton("查询库") { toggleInstructionSidebar() })
         topBar.addView(smallButton("示例") { sourceEditor.setText(controlFlowSample) })
         root.addView(topBar)
@@ -707,6 +712,50 @@ class MainActivity : Activity() {
                 lookupResultsView.text = display
                 statusView.text = "指令查询完成"
             }
+        }
+    }
+
+    private fun openSourceDocument() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/*"
+        }
+        startActivityForResult(intent, openDocumentRequestCode)
+    }
+
+    private fun saveSourceDocument() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "main.zhong")
+        }
+        startActivityForResult(intent, saveDocumentRequestCode)
+    }
+
+    @Deprecated("使用系统文档选择器回调")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            when (requestCode) {
+                openDocumentRequestCode -> {
+                    val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("无法读取所选文件")
+                    openedDocumentUri = uri
+                    sourceEditor.setText(content)
+                    statusView.text = "已打开文件：\${uri.lastPathSegment ?: "main.zhong"}"
+                }
+                saveDocumentRequestCode -> {
+                    contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(sourceEditor.text.toString())
+                    } ?: throw IllegalStateException("无法写入所选文件")
+                    openedDocumentUri = uri
+                    statusView.text = "已保存：\${uri.lastPathSegment ?: "main.zhong"}"
+                }
+            }
+        } catch (error: Exception) {
+            statusView.text = "文件操作失败：\${error.message ?: error.javaClass.simpleName}"
         }
     }
 
