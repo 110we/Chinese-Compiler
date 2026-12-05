@@ -68,7 +68,7 @@ jobs:
           gradle-version: "8.9"
       - name: 构建独立 Android APK 与 Termux 助手 APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug :termux-launcher:assembleDebug
+        run: gradle --no-daemon --no-parallel :app:assembleDebug :termux-launcher:assembleDebug
       - name: 保存 Android 安装包
         uses: actions/upload-artifact@v4
         with:
