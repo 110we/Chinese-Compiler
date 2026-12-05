@@ -225,6 +225,7 @@ class MainActivity : Activity() {
         topBar.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         topBar.addView(smallButton("打开") { openSourceDocument() })
         topBar.addView(smallButton("保存") { saveSourceDocument() })
+        topBar.addView(smallButton("查找") { showFindReplaceDialog() })
         topBar.addView(smallButton("查询库") { toggleInstructionSidebar() })
         topBar.addView(smallButton("示例") { sourceEditor.setText(controlFlowSample) })
         root.addView(topBar)
@@ -734,6 +735,65 @@ class MainActivity : Activity() {
                 statusView.text = "指令查询完成"
             }
         }
+    }
+
+    private fun showFindReplaceDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 12, 24, 4)
+        }
+        val findInput = EditText(this).apply {
+            hint = "查找内容"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+        }
+        val replaceInput = EditText(this).apply {
+            hint = "替换为（可留空）"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+        }
+        container.addView(findInput)
+        container.addView(replaceInput)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("查找与替换")
+            .setView(container)
+            .setNegativeButton("关闭", null)
+            .setNeutralButton("查找下一个", null)
+            .setPositiveButton("全部替换", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val query = findInput.text.toString()
+                if (query.isBlank()) {
+                    findInput.error = "请输入查找内容"
+                    return@setOnClickListener
+                }
+                val text = sourceEditor.text.toString()
+                val start = (sourceEditor.selectionEnd.coerceAtLeast(0)).coerceAtMost(text.length)
+                var index = text.indexOf(query, start, ignoreCase = false)
+                if (index < 0) index = text.indexOf(query)
+                if (index >= 0) {
+                    sourceEditor.requestFocus()
+                    sourceEditor.setSelection(index, index + query.length)
+                    statusView.text = "找到匹配项：位置 ${index + 1}"
+                } else {
+                    statusView.text = "没有找到“${query}”"
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val query = findInput.text.toString()
+                if (query.isBlank()) {
+                    findInput.error = "请输入查找内容"
+                    return@setOnClickListener
+                }
+                val before = sourceEditor.text.toString()
+                val after = before.replace(query, replaceInput.text.toString())
+                val count = (before.length - before.replace(query, "").length) / query.length
+                sourceEditor.setText(after)
+                statusView.text = "已替换 ${count} 处"
+            }
+        }
+        dialog.show()
     }
 
     private fun openSourceDocument() {
