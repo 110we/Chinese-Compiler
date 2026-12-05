@@ -82,7 +82,7 @@ private class CodeEditor(activity: Activity) : EditText(activity) {
         )
         canvas.drawRect(
             0f, scrollY.toFloat(), gutterWidth.toFloat(),
-            (scrollY + height).toFloat(), gutterPaint
+            (scrollY + height).toFloat(), gutterBackgroundPaint
         )
         canvas.drawLine(
             gutterWidth.toFloat(), scrollY.toFloat(),
@@ -309,7 +309,7 @@ class MainActivity : Activity() {
             Regex("变量|显示|若|否则|循环|函数|返回|真|假|空|跳出|继续|且|或|非") to Color.rgb(105, 175, 245),
             Regex("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'") to Color.rgb(145, 195, 145),
             Regex("\\b\\d+(?:\\.\\d+)?\\b") to Color.rgb(220, 175, 115),
-            Regex("#[^\\n]*") to Color.rgb(125, 140, 155),
+            Regex("#[^\n]*") to Color.rgb(125, 140, 155),
             Regex("==|!=|<=|>=|[+*/%=<>-]") to Color.rgb(205, 155, 225)
         )
         patterns.forEach { (pattern, color) ->
@@ -334,6 +334,7 @@ class MainActivity : Activity() {
             sourceEditor.visibility = if (opening) View.GONE else View.VISIBLE
             lookupPanel.layoutParams = lookupPanel.layoutParams.apply {
                 width = ViewGroup.LayoutParams.MATCH_PARENT
+                leftMargin = 0
             }
         } else {
             sourceEditor.visibility = View.VISIBLE
@@ -365,6 +366,7 @@ class MainActivity : Activity() {
         lookupQueryInput = EditText(this).apply {
             hint = "例如：显示、行、xíng、+"
             singleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(Color.rgb(230, 236, 245))
             setHintTextColor(Color.rgb(125, 140, 160))
             setOnEditorActionListener { _, actionId, _ ->
@@ -427,28 +429,28 @@ class MainActivity : Activity() {
                                 append(item.optString("word"))
                                 append("  ·  ")
                                 append(item.optString("kind"))
-                                append("\\n状态：")
+                                append("\n状态：")
                                 append(item.optString("status"))
                                 append("  ·  类型：")
                                 append(item.optString("token"))
-                                append("\\n含义：")
+                                append("\n含义：")
                                 append(item.optString("meaning"))
-                                append("\\n解释：")
+                                append("\n解释：")
                                 append(item.optString("child_explanation"))
                                 val readings = item.optJSONArray("readings")
                                 if (readings != null && readings.length() > 0) {
-                                    append("\\n读音：")
+                                    append("\n读音：")
                                     append((0 until readings.length()).joinToString("、") { readings.optString(it) })
                                 }
                                 if (item.has("codepoint")) {
-                                    append("\\n字符码位：")
+                                    append("\n字符码位：")
                                     append(item.optString("codepoint"))
                                     append("  ")
                                     append(item.optString("unicode_name"))
                                 }
                                 val example = item.optString("example")
                                 if (example.isNotBlank()) {
-                                    append("\\n示例：\\n")
+                                    append("\n示例：\n")
                                     append(example)
                                 }
                             }
