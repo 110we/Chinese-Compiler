@@ -81,6 +81,9 @@ def install_plugin(source: Path) -> Path:
     destination = destination_dir / f"{data['id']}.json"
     if destination.exists():
         raise FileExistsError(f"语法包已安装：{data['id']}；请先卸载或手动备份")
+    # Plugin IDs are unique across bundled and user-installed packages.
+    if any(plugin["id"] == data["id"] for plugin in discover_plugins()):
+        raise FileExistsError(f"语法包 ID 已存在：{data['id']}")
     # Validate the complete merged namespace before writing.
     existing = active_aliases()
     for word, token in data["aliases"].items():
