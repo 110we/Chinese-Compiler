@@ -1,6 +1,7 @@
 package org.chinesecompiler.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -193,6 +194,8 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(130, 145, 165))
         })
         header.addView(titleBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val libraryButton = smallButton("指令查询") { showInstructionLookup() }
+        header.addView(libraryButton)
         val sampleButton = smallButton("载入示例") { sourceEditor.setText(controlFlowSample) }
         header.addView(sampleButton)
         root.addView(header)
@@ -306,6 +309,70 @@ class MainActivity : Activity() {
             sourceEditor.setSelection(cursor)
         }
         sourceEditor.invalidate()
+    }
+
+    private fun showInstructionLookup() {
+        val queryInput = EditText(this).apply {
+            hint = "输入汉字或指令，例如：显示、循环、加"
+            singleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("汉字指令查询库")
+            .setMessage("查询每个字或指令的编程含义、简单解释和示例。")
+            .setView(queryInput)
+            .setPositiveButton("查询") { _, _ ->
+                val query = queryInput.text.toString().trim()
+                if (query.isEmpty()) return@setPositiveButton
+                statusView.text = "正在查询指令库…"
+                worker.execute {
+                    val result = try {
+                        python.getModule("compiler.instruction_library")
+                            .callAttr("search_instruction", query).toString()
+                    } catch (error: Exception) {
+                        "查询失败：${error.message ?: error.javaClass.simpleName}"
+                    }
+                    mainHandler.post {
+                        val display = try {
+                            val entries = org.json.JSONArray(result)
+                            if (entries.length() == 0) {
+                                "没有查到“$query”。\n\n提示：可以试试输入“显示”“变量”“循环”或“+”。"
+                            } else {
+                                (0 until entries.length()).joinToString("\n\n──────────\n\n") { index ->
+                                    val item = entries.getJSONObject(index)
+                                    buildString {
+                                        append(item.optString("word"))
+                                        append("  ·  ")
+                                        append(item.optString("kind"))
+                                        append("\n指令类型：")
+                                        append(item.optString("token"))
+                                        append("\n意思：")
+                                        append(item.optString("meaning"))
+                                        append("\n简单解释：")
+                                        append(item.optString("child_explanation"))
+                                        val example = item.optString("example")
+                                        if (example.isNotBlank()) {
+                                            append("\n示例：\n")
+                                            append(example)
+                                        }
+                                        append("\n难度：")
+                                        append(item.optString("difficulty"))
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {
+                            result
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("查询结果：$query")
+                            .setMessage(display)
+                            .setPositiveButton("知道了", null)
+                            .show()
+                        statusView.text = "指令查询完成"
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun executeProgram() {
