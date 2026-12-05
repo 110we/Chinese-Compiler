@@ -101,7 +101,7 @@ class InstructionLibraryTests(unittest.TestCase):
                 "options": [
                     {"value": "da2", "property": "kMandarin"},
                     {"value": "daat6", "property": "kCantonese"},
-                    {"value": "dá", "property": "kHanyuPinyin"},
+                    {"value": "74806.090:dá", "property": "kHanyuPinyin"},
                 ]
             },
             "lexical_meanings": {
