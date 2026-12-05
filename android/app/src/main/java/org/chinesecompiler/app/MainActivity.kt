@@ -453,10 +453,23 @@ class MainActivity : Activity() {
                 temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     lines.forEach { line ->
                         if (line.isBlank()) return@forEach
+                        require(line.length <= 4 * 1024 * 1024) { "第 ${records + 1} 条档案超过 4 MB" }
                         val item = JSONObject(line)
+                        require(item.optInt("profile_version", -1) == 1) {
+                            "第 ${records + 1} 条档案版本不受支持"
+                        }
                         val character = item.optString("character")
-                        require(character.codePointCount(0, character.length) == 1) {
-                            "第 ${records + 1} 条档案缺少单个汉字标识"
+                        require(character.isNotEmpty() && character.codePointCount(0, character.length) == 1) {
+                            "第 ${records + 1} 条档案缺少单个字符标识"
+                        }
+                        val codePoint = character.codePointAt(0)
+                        require(Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) {
+                            "第 ${records + 1} 条记录不是汉字"
+                        }
+                        require(item.optJSONObject("pronunciation") != null &&
+                            item.optJSONObject("lexical_meanings") != null &&
+                            item.optJSONObject("composition") != null) {
+                            "第 ${records + 1} 条档案缺少必要字段"
                         }
                         records += 1
                         require(records <= 150000) { "档案条目数量超出限制" }
@@ -464,8 +477,17 @@ class MainActivity : Activity() {
                 }
                 require(records > 0) { "文件中没有有效汉字档案" }
                 val destination = File(semanticsDirectory, "semantic-profiles.jsonl")
-                temporary.copyTo(destination, overwrite = true)
-                temporary.delete()
+                val backup = File(semanticsDirectory, "semantic-profiles.previous")
+                if (backup.exists()) backup.delete()
+                val hadPrevious = destination.exists()
+                if (hadPrevious && !destination.renameTo(backup)) {
+                    error("无法备份旧汉字资料")
+                }
+                if (!temporary.renameTo(destination)) {
+                    if (hadPrevious) backup.renameTo(destination)
+                    error("无法安装新的汉字资料文件")
+                }
+                if (backup.exists()) backup.delete()
                 val environment = python.getModule("os").get("environ")
                     ?: error("Python 环境变量接口不可用")
                 environment.callAttr(
