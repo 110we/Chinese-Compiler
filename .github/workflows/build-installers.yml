@@ -91,12 +91,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: 构建独立 Android APK 与 Termux 助手 APK
+      - name: 准备 Android Release 签名（可选）
+        id: release-signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 Release 签名密钥；本次只构建 Debug APK。"
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release.keystore
+          chmod 600 android/release.keystore
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+      - name: 构建独立 Android APK 与 Termux 助手 APK（Debug）
         working-directory: android
         run: gradle --no-daemon --no-parallel :app:assembleDebug :termux-launcher:assembleDebug
-      - name: 验证 APK 包名与签名
+      - name: 验证 Debug APK 包名与签名
         shell: bash
         run: |
+          set -euo pipefail
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           APP_APK=(android/app/build/outputs/apk/debug/*.apk)
@@ -107,18 +126,52 @@ jobs:
           "$AAPT" dump badging "${TERMUX_APK[0]}" | grep -F "package: name='org.chinesecompiler.termux.debug'"
           "$APKSIGNER" verify --verbose "${APP_APK[0]}"
           "$APKSIGNER" verify --verbose "${TERMUX_APK[0]}"
-      - name: 生成 Android APK SHA-256 清单
+      - name: 生成 Android Debug APK SHA-256 清单
         shell: bash
         run: |
-          sha256sum android/app/build/outputs/apk/debug/*.apk android/termux-launcher/build/outputs/apk/debug/*.apk > android/SHA256SUMS.txt
-          test -s android/SHA256SUMS.txt
-      - name: 保存 Android 安装包
+          sha256sum android/app/build/outputs/apk/debug/*.apk android/termux-launcher/build/outputs/apk/debug/*.apk > android/SHA256SUMS-debug.txt
+          test -s android/SHA256SUMS-debug.txt
+      - name: 保存 Android Debug 安装包
         uses: actions/upload-artifact@v4
         with:
           name: zhong-android-apks
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/termux-launcher/build/outputs/apk/debug/*.apk
-            android/SHA256SUMS.txt
+            android/SHA256SUMS-debug.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: 构建签名后的 Android Release APK
+        if: steps.release-signing.outputs.configured == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon --no-parallel :app:assembleRelease :termux-launcher:assembleRelease
+      - name: 校验 Android Release APK 签名
+        if: steps.release-signing.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          "$APKSIGNER" verify --verbose android/termux-launcher/build/outputs/apk/release/termux-launcher-release.apk
+      - name: 生成 Android Release APK SHA-256 清单
+        if: steps.release-signing.outputs.configured == 'true'
+        shell: bash
+        run: |
+          sha256sum android/app/build/outputs/apk/release/*.apk android/termux-launcher/build/outputs/apk/release/*.apk > android/SHA256SUMS-release.txt
+          test -s android/SHA256SUMS-release.txt
+      - name: 保存 Android Release 安装包
+        if: steps.release-signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhong-android-release-apks
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/termux-launcher/build/outputs/apk/release/*.apk
+            android/SHA256SUMS-release.txt
           if-no-files-found: error
           retention-days: 30
