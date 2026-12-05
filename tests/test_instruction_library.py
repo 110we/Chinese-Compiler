@@ -61,7 +61,7 @@ class InstructionLibraryTests(unittest.TestCase):
             "composition": {"dictionary_entries": []},
         }
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
             stream.flush()
             with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
                 self.assertTrue(any(x["word"] == "龘" for x in search_instruction("da2")))
@@ -82,7 +82,7 @@ class InstructionLibraryTests(unittest.TestCase):
             }]},
         }
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
             stream.flush()
             with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
                 item = search_instruction("龘龙")[0]
