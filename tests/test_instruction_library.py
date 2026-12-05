@@ -18,11 +18,23 @@ class InstructionLibraryTests(unittest.TestCase):
         entries = search_instruction("加")
         self.assertTrue(any(item["word"] == "+" for item in entries))
 
-    def test_unregistered_character_is_not_falsely_reported_as_instruction(self):
+    def test_search_registered_character(self):
         entries = search_instruction("行")
         self.assertTrue(entries)
         self.assertEqual(entries[0]["token"], "尚未定义为指令")
         self.assertIn("不是每个汉字", entries[0]["child_explanation"])
+
+    def test_search_unregistered_hanzi(self):
+        entries = search_instruction("龘")
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["word"], "龘")
+        self.assertEqual(entries[0]["token"], "尚未定义为指令")
+        self.assertEqual(entries[0]["status"], "未登记")
+        self.assertEqual(entries[0]["codepoint"], "U+9F98")
+
+    def test_search_by_pinyin_with_or_without_tone(self):
+        self.assertTrue(any(item["word"] == "行" for item in search_instruction("xíng")))
+        self.assertTrue(any(item["word"] == "行" for item in search_instruction("hang")))
 
     def test_list_contains_core_instructions(self):
         words = {item["word"] for item in list_instructions()}

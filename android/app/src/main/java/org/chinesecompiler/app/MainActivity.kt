@@ -1,6 +1,7 @@
 package org.chinesecompiler.app
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Color
@@ -105,6 +106,9 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var runButton: Button
     private lateinit var bytecodeButton: Button
+    private lateinit var lookupPanel: LinearLayout
+    private lateinit var lookupQueryInput: EditText
+    private lateinit var lookupResultsView: TextView
     private lateinit var python: Python
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
@@ -194,7 +198,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(130, 145, 165))
         })
         header.addView(titleBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val libraryButton = smallButton("指令查询") { showInstructionLookup() }
+        val libraryButton = smallButton("查询侧栏") { toggleInstructionSidebar() }
         header.addView(libraryButton)
         val sampleButton = smallButton("载入示例") { sourceEditor.setText(controlFlowSample) }
         header.addView(sampleButton)
@@ -220,9 +224,20 @@ class MainActivity : Activity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        root.addView(sourceEditor, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
-        ).apply { bottomMargin = 10 })
+        val workspace = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        workspace.addView(sourceEditor, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+        ))
+        lookupPanel = buildInstructionSidebar().apply { visibility = View.GONE }
+        workspace.addView(lookupPanel, LinearLayout.LayoutParams(
+            (300 * resources.displayMetrics.density).toInt(),
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ).apply { leftMargin = (10 * resources.displayMetrics.density).toInt() })
+        root.addView(workspace, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ).apply { bottomMargin = (10 * resources.displayMetrics.density).toInt() })
 
         val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         runButton = actionButton("▶ 运行") { executeProgram() }
@@ -311,68 +326,141 @@ class MainActivity : Activity() {
         sourceEditor.invalidate()
     }
 
-    private fun showInstructionLookup() {
-        val queryInput = EditText(this).apply {
-            hint = "输入汉字或指令，例如：显示、循环、加"
-            singleLine = true
+    private fun toggleInstructionSidebar() {
+        val opening = lookupPanel.visibility != View.VISIBLE
+        lookupPanel.visibility = if (opening) View.VISIBLE else View.GONE
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (!isLandscape) {
+            sourceEditor.visibility = if (opening) View.GONE else View.VISIBLE
+            lookupPanel.layoutParams = lookupPanel.layoutParams.apply {
+                width = ViewGroup.LayoutParams.MATCH_PARENT
+            }
+        } else {
+            sourceEditor.visibility = View.VISIBLE
+            lookupPanel.layoutParams = lookupPanel.layoutParams.apply {
+                width = (300 * resources.displayMetrics.density).toInt()
+            }
         }
-        AlertDialog.Builder(this)
-            .setTitle("汉字指令查询库")
-            .setMessage("查询每个字或指令的编程含义、简单解释和示例。")
-            .setView(queryInput)
-            .setPositiveButton("查询") { _, _ ->
-                val query = queryInput.text.toString().trim()
-                if (query.isEmpty()) return@setPositiveButton
-                statusView.text = "正在查询指令库…"
-                worker.execute {
-                    val result = try {
-                        python.getModule("compiler.instruction_library")
-                            .callAttr("search_instruction_json", query).toString()
-                    } catch (error: Exception) {
-                        "查询失败：${error.message ?: error.javaClass.simpleName}"
-                    }
-                    mainHandler.post {
-                        val display = try {
-                            val entries = org.json.JSONArray(result)
-                            if (entries.length() == 0) {
-                                "没有查到“$query”。\n\n提示：可以试试输入“显示”“变量”“循环”或“+”。"
-                            } else {
-                                (0 until entries.length()).joinToString("\n\n──────────\n\n") { index ->
-                                    val item = entries.getJSONObject(index)
-                                    buildString {
-                                        append(item.optString("word"))
-                                        append("  ·  ")
-                                        append(item.optString("kind"))
-                                        append("\n指令类型：")
-                                        append(item.optString("token"))
-                                        append("\n意思：")
-                                        append(item.optString("meaning"))
-                                        append("\n简单解释：")
-                                        append(item.optString("child_explanation"))
-                                        val example = item.optString("example")
-                                        if (example.isNotBlank()) {
-                                            append("\n示例：\n")
-                                            append(example)
-                                        }
-                                        append("\n难度：")
-                                        append(item.optString("difficulty"))
-                                    }
+        if (opening) lookupQueryInput.requestFocus()
+    }
+
+    private fun buildInstructionSidebar(): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 12, 12, 12)
+            setBackgroundColor(Color.rgb(29, 34, 43))
+        }
+        panel.addView(TextView(this).apply {
+            text = "汉字与指令查询"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(230, 236, 245))
+        })
+        panel.addView(TextView(this).apply {
+            text = "搜索汉字、词语、拼音或运算符"
+            textSize = 11f
+            setTextColor(Color.rgb(150, 165, 185))
+            setPadding(0, 4, 0, 10)
+        })
+        lookupQueryInput = EditText(this).apply {
+            hint = "例如：显示、行、xíng、+"
+            singleLine = true
+            setTextColor(Color.rgb(230, 236, 245))
+            setHintTextColor(Color.rgb(125, 140, 160))
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                    performInstructionSearch(text.toString())
+                    true
+                } else false
+            }
+        }
+        panel.addView(lookupQueryInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        panel.addView(smallButton("搜索") {
+            performInstructionSearch(lookupQueryInput.text.toString())
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        lookupResultsView = TextView(this).apply {
+            text = "输入汉字或指令开始查询。"
+            textSize = 13f
+            setTextColor(Color.rgb(205, 215, 228))
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(2, 12, 2, 12)
+        }
+        val resultsScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(lookupResultsView)
+        }
+        panel.addView(resultsScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        return panel
+    }
+
+    private fun performInstructionSearch(rawQuery: String) {
+        val query = rawQuery.trim()
+        if (query.isEmpty()) {
+            lookupResultsView.text = "请输入要查询的汉字、词语、拼音或运算符。"
+            return
+        }
+        lookupResultsView.text = "正在查询“$query”…"
+        statusView.text = "正在查询指令库…"
+        worker.execute {
+            val result = try {
+                python.getModule("compiler.instruction_library")
+                    .callAttr("search_instruction_json", query).toString()
+            } catch (error: Exception) {
+                ""
+            }
+            mainHandler.post {
+                val display = try {
+                    val entries = org.json.JSONArray(result)
+                    if (entries.length() == 0) {
+                        "没有查到“$query”。\n可以尝试输入单个汉字、关键字、拼音或运算符。"
+                    } else {
+                        (0 until entries.length()).joinToString("\n\n──────────\n\n") { index ->
+                            val item = entries.getJSONObject(index)
+                            buildString {
+                                append(item.optString("word"))
+                                append("  ·  ")
+                                append(item.optString("kind"))
+                                append("\\n状态：")
+                                append(item.optString("status"))
+                                append("  ·  类型：")
+                                append(item.optString("token"))
+                                append("\\n含义：")
+                                append(item.optString("meaning"))
+                                append("\\n解释：")
+                                append(item.optString("child_explanation"))
+                                val readings = item.optJSONArray("readings")
+                                if (readings != null && readings.length() > 0) {
+                                    append("\\n读音：")
+                                    append((0 until readings.length()).joinToString("、") { readings.optString(it) })
+                                }
+                                if (item.has("codepoint")) {
+                                    append("\\n字符码位：")
+                                    append(item.optString("codepoint"))
+                                    append("  ")
+                                    append(item.optString("unicode_name"))
+                                }
+                                val example = item.optString("example")
+                                if (example.isNotBlank()) {
+                                    append("\\n示例：\\n")
+                                    append(example)
                                 }
                             }
-                        } catch (_: Exception) {
-                            result
                         }
-                        AlertDialog.Builder(this)
-                            .setTitle("查询结果：$query")
-                            .setMessage(display)
-                            .setPositiveButton("知道了", null)
-                            .show()
-                        statusView.text = "指令查询完成"
                     }
+                } catch (_: Exception) {
+                    "查询结果解析失败，请检查语义库。"
                 }
+                lookupResultsView.text = display
+                statusView.text = "指令查询完成"
             }
-            .setNegativeButton("取消", null)
-            .show()
+        }
     }
 
     private fun executeProgram() {
