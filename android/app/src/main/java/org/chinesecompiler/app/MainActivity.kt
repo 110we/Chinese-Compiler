@@ -47,7 +47,9 @@ class MainActivity : Activity() {
             Python.start(AndroidPlatform(this))
         }
         python = Python.getInstance()
-        python.getModule("os").get("environ").callAttr(
+        val environment = python.getModule("os").get("environ")
+            ?: throw IllegalStateException("Python 环境变量接口不可用")
+        environment.callAttr(
             "__setitem__", "CHINESE_COMPILER_DATA_DIR", dataDirectory.absolutePath
         )
     }
