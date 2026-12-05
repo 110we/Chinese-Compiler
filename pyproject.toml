@@ -24,3 +24,5 @@ packages = ["compiler"]
 "share/chinese-native-compiler/encoding" = ["data/encoding/hzid-spec.json", "data/encoding/character-record.schema.json"]
 "share/chinese-native-compiler/ast" = ["data/ast/zhast-spec.json"]
 "share/chinese-native-compiler/bytecode" = ["data/bytecode/zhbc-v1.schema.json"]
+
+"share/chinese-native-compiler/syntax-plugins" = ["data/syntax-plugins/natural-chinese.json"]
