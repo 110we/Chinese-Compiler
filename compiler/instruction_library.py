@@ -33,6 +33,16 @@ def _profile_readings(profile: dict) -> list[str]:
     for item in pronunciation.get("options", []):
         if isinstance(item, dict):
             prop = item.get("property")
+            if prop == "kHanyuPinyin":
+                raw = str(item.get("value", ""))
+                _, separator, candidates = raw.partition(":")
+                if not separator:
+                    continue
+                for candidate in candidates.split(","):
+                    candidate = candidate.strip()
+                    if candidate and candidate not in values:
+                        values.append(candidate)
+                continue
             if prop and prop != "kMandarin":
                 continue
             value = item.get("pinyin") or item.get("value")
