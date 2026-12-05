@@ -15,7 +15,7 @@ class DataPathTests(unittest.TestCase):
             target.parent.mkdir(parents=True)
             target.write_text("{}", encoding="utf-8")
             with patch.dict(os.environ, {"CHINESE_COMPILER_DATA_DIR": directory}):
-                self.assertEqual(resolve_data_file("semantics/registry.json"), target.resolve())
+                self.assertEqual(resolve_data_file("semantics/registry.json"), target)
 
     def test_path_traversal_is_rejected(self):
         for value in ("../outside.json", "..\\outside.json", "safe/../../outside.json"):
@@ -59,7 +59,7 @@ class DataPathTests(unittest.TestCase):
                 self.skipTest(f"当前环境不支持创建符号链接：{exc}")
 
             with patch.dict(os.environ, {"CHINESE_COMPILER_DATA_DIR": root_dir}):
-                self.assertEqual(resolve_data_file("semantics/registry.json"), target.resolve())
+                self.assertEqual(resolve_data_file("semantics/registry.json"), link)
 
 
 if __name__ == "__main__":

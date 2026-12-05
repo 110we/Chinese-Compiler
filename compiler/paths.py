@@ -83,6 +83,8 @@ def resolve_data_file(relative_path: str | Path) -> Path:
             continue
 
         if resolved_candidate.is_file():
-            return resolved_candidate
+            # Preserve the caller-visible path spelling and symlink path. The
+            # resolved target was checked above, so this does not weaken safety.
+            return candidate
 
     return (roots[0] / relative) if roots else (PACKAGE_DATA / relative)
