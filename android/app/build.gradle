@@ -54,6 +54,12 @@ tasks.register("stageCompilerPython", Copy) {
     into("$buildDir/generated/python")
 }
 
+tasks.configureEach {
+    if (name == "mergeDebugPythonSources") {
+        dependsOn("stageCompilerPython")
+    }
+}
+
 tasks.named("preBuild").configure {
     dependsOn("stageCompilerPython")
 }
