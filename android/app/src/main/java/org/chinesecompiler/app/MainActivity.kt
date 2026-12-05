@@ -327,7 +327,7 @@ class MainActivity : Activity() {
                 worker.execute {
                     val result = try {
                         python.getModule("compiler.instruction_library")
-                            .callAttr("search_instruction", query).toString()
+                            .callAttr("search_instruction_json", query).toString()
                     } catch (error: Exception) {
                         "查询失败：${error.message ?: error.javaClass.simpleName}"
                     }
