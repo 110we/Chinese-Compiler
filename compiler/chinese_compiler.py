@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Iterable
 
 from compiler.paths import resolve_data_file
+from compiler.syntax_plugins import active_aliases
 
 
 class CompileError(Exception):
@@ -30,6 +31,17 @@ def load_registry(path: Path | None = None) -> dict:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise CompileError(f"无法读取语义注册表 {registry_path}：{exc}") from exc
+    try:
+        for alias, token in active_aliases().items():
+            if alias in registry["keywords"]:
+                raise CompileError(f"已安装语法包与内置关键字冲突：{alias!r}")
+            registry["keywords"][alias] = {
+                "token": token,
+                "status": "active",
+                "source": "syntax-plugin",
+            }
+    except ValueError as exc:
+        raise CompileError(str(exc)) from exc
     return validate_registry(registry)
 
 
