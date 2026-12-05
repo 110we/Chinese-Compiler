@@ -2,7 +2,16 @@ name: 跨平台安装包构建
 
 on:
   push:
-    branches: [maintenance/legacy-compiler]
+    branches: ['maintenance/**']
+    paths:
+      - 'compiler/**'
+      - 'data/**'
+      - 'android/**'
+      - 'packaging/**'
+      - 'runtime/**'
+      - 'scripts/**'
+      - 'pyproject.toml'
+      - '.github/workflows/build-installers.yml'
   workflow_dispatch:
 
 permissions:
