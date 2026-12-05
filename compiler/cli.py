@@ -18,6 +18,7 @@ from .zhss import ZHSSRegistryError, list_zhss, query_zhss
 from .encoding import EncodingError, encode_character, decode_symbol_id, validate_encoding_library, build_encoding_manifest
 from .cedict_import import LexiconError, import_cedict, lookup_word, segment_text, select_word_entry
 from .paths import resolve_data_file
+from .syntax_plugins import install_plugin, uninstall_plugin, plugin_report
 
 
 def environment_report() -> int:
@@ -145,9 +146,32 @@ def main(argv: list[str] | None = None) -> int:
     lexicon_segment = lexicon_commands.add_parser("分词", help="按最长匹配分析文本，不丢弃未识别字符")
     lexicon_segment.add_argument("text")
     lexicon_segment.add_argument("--词库", dest="lexicon_path", default="build/cedict.jsonl")
+    syntax_parser = commands.add_parser("语法包", aliases=["syntax"], help="列出、安装和卸载中文语法包")
+    syntax_commands = syntax_parser.add_subparsers(dest="syntax_command")
+    syntax_commands.add_parser("列出", aliases=["list"], help="列出可用语法包")
+    syntax_install = syntax_commands.add_parser("安装", aliases=["install"], help="从本地 JSON 文件安装语法包")
+    syntax_install.add_argument("source")
+    syntax_remove = syntax_commands.add_parser("卸载", aliases=["remove"], help="卸载用户安装的语法包")
+    syntax_remove.add_argument("plugin_id")
+
     args = parser.parse_args(argv)
 
     try:
+        if args.command in {"语法包", "syntax"}:
+            if args.syntax_command in {"列出", "list"}:
+                print(json.dumps(plugin_report(), ensure_ascii=False, indent=2))
+                return 0
+            if args.syntax_command in {"安装", "install"}:
+                destination = install_plugin(Path(args.source))
+                print(f"语法包安装成功：{destination}")
+                return 0
+            if args.syntax_command in {"卸载", "remove"}:
+                if not uninstall_plugin(args.plugin_id):
+                    raise ValueError(f"未找到用户安装的语法包：{args.plugin_id}")
+                print(f"语法包已卸载：{args.plugin_id}")
+                return 0
+            syntax_parser.print_help()
+            return 0
         if args.command == "词库":
             if args.lexicon_command == "导入":
                 report = import_cedict(Path(args.source), Path(args.output))
