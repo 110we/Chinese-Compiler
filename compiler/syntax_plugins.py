@@ -23,7 +23,7 @@ def user_plugin_dir() -> Path:
 
 
 def builtin_plugin_dir() -> Path:
-    return resolve_data_file("syntax-plugins")
+    return resolve_data_file("syntax-plugins/natural-chinese.json").parent
 
 
 def _read_plugin(path: Path) -> dict:
