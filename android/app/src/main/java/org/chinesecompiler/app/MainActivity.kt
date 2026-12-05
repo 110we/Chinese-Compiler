@@ -30,10 +30,14 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 private class CodeEditor(activity: Activity) : EditText(activity) {
-    private val gutterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val gutterBackgroundPaint = Paint().apply {
         color = Color.rgb(35, 39, 48)
+    }
+    private val gutterTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(145, 155, 170)
         textSize = 12f * resources.displayMetrics.scaledDensity
         typeface = Typeface.MONOSPACE
+        textAlign = Paint.Align.RIGHT
     }
     private val currentLinePaint = Paint().apply {
         color = Color.argb(35, 120, 160, 220)
@@ -88,7 +92,7 @@ private class CodeEditor(activity: Activity) : EditText(activity) {
                 (line + 1).toString(),
                 gutterWidth - 10f * resources.displayMetrics.density,
                 baseline,
-                gutterPaint.apply { textAlign = Paint.Align.RIGHT }
+                gutterTextPaint
             )
         }
     }
@@ -125,7 +129,7 @@ class MainActivity : Activity() {
             buildInterface()
         } catch (error: Exception) {
             setContentView(TextView(this).apply {
-                text = "中文编译器启动失败：\n\${error.message}"
+                text = "中文编译器启动失败：\n${error.message}"
                 textSize = 16f
                 setPadding(24, 24, 24, 24)
             })
@@ -211,7 +215,7 @@ class MainActivity : Activity() {
         sourceEditor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                statusView.text = "编辑中  ·  \${s?.lines()?.size ?: 1} 行  ·  \${s?.length ?: 0} 字符"
+                statusView.text = "编辑中  ·  ${s?.lines()?.size ?: 1} 行  ·  ${s?.length ?: 0} 字符"
                 applySyntaxHighlighting()
             }
             override fun afterTextChanged(s: Editable?) = Unit
@@ -333,17 +337,17 @@ class MainActivity : Activity() {
                     if (response.has("output")) response.optString("output")
                     else JSONObject(response.getString("bytecode")).toString(2)
                 } else {
-                    "编译/运行错误：\n\${response.optString("error")}"
+                    "编译/运行错误：\n${response.optString("error")}"
                 }
             } catch (error: Exception) {
-                "执行失败：\n\${error.message ?: error.javaClass.simpleName}"
+                "执行失败：\n${error.message ?: error.javaClass.simpleName}"
             }
             mainHandler.post {
                 outputView.text = resultText.ifBlank { "执行完成（无输出）。" }
                 statusView.text = if (resultText.startsWith("编译/运行错误") || resultText.startsWith("执行失败")) {
                     "执行失败  ·  请检查错误信息"
                 } else {
-                    "执行完成  ·  \${source.lines().size} 行"
+                    "执行完成  ·  ${source.lines().size} 行"
                 }
                 runButton.isEnabled = true
                 bytecodeButton.isEnabled = true
