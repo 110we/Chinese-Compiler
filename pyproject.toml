@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chinese-native-compiler"
-version = "0.1.0"
+version = "0.2.0"
 description = "中文原生编程语言编译器与跨平台运行入口"
 readme = "README.md"
 requires-python = ">=3.10"
