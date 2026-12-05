@@ -94,6 +94,19 @@ jobs:
       - name: 构建独立 Android APK 与 Termux 助手 APK
         working-directory: android
         run: gradle --no-daemon --no-parallel :app:assembleDebug :termux-launcher:assembleDebug
+      - name: 验证 APK 包名与签名
+        shell: bash
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          APP_APK=(android/app/build/outputs/apk/debug/*.apk)
+          TERMUX_APK=(android/termux-launcher/build/outputs/apk/debug/*.apk)
+          test -f "${APP_APK[0]}"
+          test -f "${TERMUX_APK[0]}"
+          "$AAPT" dump badging "${APP_APK[0]}" | grep -F "package: name='org.chinesecompiler.app.debug'"
+          "$AAPT" dump badging "${TERMUX_APK[0]}" | grep -F "package: name='org.chinesecompiler.termux.debug'"
+          "$APKSIGNER" verify --verbose "${APP_APK[0]}"
+          "$APKSIGNER" verify --verbose "${TERMUX_APK[0]}"
       - name: 生成 Android APK SHA-256 清单
         shell: bash
         run: |
