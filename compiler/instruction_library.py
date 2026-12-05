@@ -63,7 +63,7 @@ def search_instruction(query: str) -> list[dict]:
     for word,definition in registry.get("keywords",{}).items():
         item=_entry(word,definition,"关键字/指令",learning)
         searchable=" ".join((word,str(item["token"]),str(item["meaning"]),item["pinyin"],item["character_meaning"],item["how_to_write"],item["example"]))
-        if query in searchable or word in query or query==item["token"] or (normalized and normalized in _normalize_pinyin(item["pinyin"])): add(item)
+        if query==word or (len(query)>1 and (query in searchable or word in query)) or query==item["token"] or (normalized and normalized in _normalize_pinyin(item["pinyin"])): add(item)
     for word,definition in registry.get("operators",{}).items():
         item=_entry(word,definition,"运算符",learning)
         if query==word or query in str(item["meaning"]): add(item)
