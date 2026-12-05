@@ -113,6 +113,9 @@ class MainActivity : Activity() {
     private lateinit var python: Python
     private lateinit var compilerDataDirectory: File
     private var openedDocumentUri: android.net.Uri? = null
+    private val editHistory = mutableListOf<String>()
+    private var historyIndex = -1
+    private var restoringHistory = false
     private val openDocumentRequestCode = 4201
     private val saveDocumentRequestCode = 4202
     private val semanticProfileRequestCode = 4107
@@ -225,6 +228,8 @@ class MainActivity : Activity() {
         topBar.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         topBar.addView(smallButton("打开") { openSourceDocument() })
         topBar.addView(smallButton("保存") { saveSourceDocument() })
+        topBar.addView(smallButton("撤销") { moveHistory(-1) })
+        topBar.addView(smallButton("重做") { moveHistory(1) })
         topBar.addView(smallButton("查找") { showFindReplaceDialog() })
         topBar.addView(smallButton("查询库") { toggleInstructionSidebar() })
         topBar.addView(smallButton("示例") { sourceEditor.setText(controlFlowSample) })
@@ -285,10 +290,19 @@ class MainActivity : Activity() {
             setText(restoredDraft)
             hint = "在这里编写中文程序…"
         }
+        editHistory.add(restoredDraft)
+        historyIndex = 0
         sourceEditor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                editorPreferences.edit().putString("draft", s?.toString().orEmpty()).apply()
+                val current = s?.toString().orEmpty()
+                editorPreferences.edit().putString("draft", current).apply()
+                if (!restoringHistory && (editHistory.isEmpty() || editHistory.getOrNull(historyIndex) != current)) {
+                    while (editHistory.lastIndex > historyIndex) editHistory.removeAt(editHistory.lastIndex)
+                    editHistory.add(current)
+                    if (editHistory.size > 100) editHistory.removeAt(0)
+                    historyIndex = editHistory.lastIndex
+                }
                 statusView.text = "● 自动保存    ${s?.lines()?.size ?: 1} 行    ${s?.length ?: 0} 字符"
                 applySyntaxHighlighting()
             }
@@ -735,6 +749,20 @@ class MainActivity : Activity() {
                 statusView.text = "指令查询完成"
             }
         }
+    }
+
+    private fun moveHistory(direction: Int) {
+        val target = historyIndex + direction
+        if (target !in editHistory.indices) {
+            statusView.text = if (direction < 0) "没有可撤销的编辑" else "没有可重做的编辑"
+            return
+        }
+        historyIndex = target
+        restoringHistory = true
+        sourceEditor.setText(editHistory[historyIndex])
+        sourceEditor.setSelection(sourceEditor.text.length)
+        restoringHistory = false
+        statusView.text = if (direction < 0) "已撤销" else "已重做"
     }
 
     private fun showFindReplaceDialog() {
