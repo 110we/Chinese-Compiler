@@ -22,7 +22,7 @@ class InstructionLibraryTests(unittest.TestCase):
         entries = search_instruction("行")
         self.assertTrue(entries)
         self.assertEqual(entries[0]["token"], "尚未定义为指令")
-        self.assertIn("不是每个汉字", entries[0]["child_explanation"])
+        self.assertIn("汉字本身不自动等于编程指令", entries[0]["child_explanation"])
 
     def test_search_unregistered_hanzi(self):
         entries = search_instruction("龘")
