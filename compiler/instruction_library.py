@@ -116,27 +116,36 @@ def _load_profile_index(characters: set[str] | None = None, pinyin_query: str | 
     return {}
 
 
-def _profile_meanings(profile: dict) -> list[str]:
+def _profile_chinese_meanings(profile: dict) -> list[str]:
+    """只接受明确标注为中文的词义；Unihan/CC-CEDICT 英文释义另栏展示。"""
     meanings = []
     lexical = profile.get("lexical_meanings", {})
-    for item in lexical.get("dictionary_glosses", []):
-        meanings.extend(str(value) for value in item.get("definitions", []) if value)
-    for item in lexical.get("external_glosses", []):
-        value = item.get("value") if isinstance(item, dict) else item
-        if value:
-            meanings.append(str(value))
     for item in lexical.get("options", []):
-        value = item.get("meaning") if isinstance(item, dict) else None
+        if not isinstance(item, dict):
+            continue
+        language = str(item.get("language", "")).lower()
+        if language not in {"zh", "zh-cn", "zh-hans", "中文"}:
+            continue
+        value = item.get("meaning") or item.get("value")
         if value:
             meanings.append(str(value))
     return list(dict.fromkeys(meanings))
+
+def _profile_external_meanings(profile: dict) -> list[dict]:
+    lexical = profile.get("lexical_meanings", {})
+    return [item for item in lexical.get("external_glosses", []) if isinstance(item, dict)]
+
+def _profile_dictionary_glosses(profile: dict) -> list[dict]:
+    lexical = profile.get("lexical_meanings", {})
+    return [item for item in lexical.get("dictionary_glosses", []) if isinstance(item, dict)]
+
 
 def _merge_profile_learning(learning: dict, profiles: dict[str, dict]) -> dict:
     merged = {"characters": dict(learning.get("characters", {}))}
     for character, profile in profiles.items():
         current = dict(merged["characters"].get(character, {}))
         readings = _profile_readings(profile)
-        meanings = _profile_meanings(profile)
+        meanings = _profile_chinese_meanings(profile)
         if readings:
             current["pinyin"] = list(dict.fromkeys(list(current.get("pinyin", [])) + readings))
         if meanings:
@@ -199,8 +208,9 @@ def _dictionary_word_entry(word: str, entries: list[dict]) -> dict:
         "word": word,
         "kind": "词典词条",
         "pinyin": "；".join(readings) if readings else "词语读音待补充",
-        "character_meaning": "；".join(meanings) if meanings else "词典释义待补充",
-        "meaning": "；".join(meanings) if meanings else "词典释义待补充",
+        "character_meaning": "该词的中文常用释义资料尚未收录；下方为外部词典参考释义。",
+        "meaning": "该词的中文常用释义资料尚未收录；下方为外部词典参考释义。",
+        "dictionary_meanings": meanings,
         "programming_language": "中文原生编程语言（ZHONG）",
         "programming_semantics": "普通词典词条，不是编程指令",
         "programming_meaning": "该词目前没有被登记为 ZHONG 编程指令。",
@@ -235,8 +245,16 @@ def _single_character_entry(character: str, definition: dict | None = None, lear
     active=[x for x in programming if x["status"]=="active"]
     status="active" if active else ("候选/草稿，尚不可作为已启用指令" if programming else "未登记")
     prog_meaning="；".join(x["meaning"] for x in (active or programming)) if programming else "这个字目前没有登记项目编程语义。"
-    lexical=info.get("meaning","常用字义资料尚未收录；字符编码名称不能替代汉字词典释义。")
-    return {"word":character,"kind":"单字","pinyin":"、".join(pinyin) if pinyin else "拼音资料待补充","character_meaning":lexical,"meaning":lexical,"programming_language":"中文原生编程语言（ZHONG）","programming_semantics":status,"programming_meaning":prog_meaning,"programming_options":programming,"how_to_write":"单字本身目前不能直接作为指令使用。只有项目语义状态为 active 且解析器已支持时，才能按对应语法编写。","child_explanation":"汉字的普通含义与编程语言定义是两回事；项目语义只有经过审核并接入编译器后才可执行。","readings":pinyin,"example":"","difficulty":"字库资料","status":definition.get("status","未登记"),"source":"汉字学习资料 + 导入语义档案 + ZHSS 项目语义注册表", "dictionary_sources":list(dict.fromkeys(item.get("source", "外部字典") for item in profile.get("lexical_meanings",{}).get("external_glosses",[]) + profile.get("lexical_meanings",{}).get("dictionary_glosses",[]) if isinstance(item, dict))), "dictionary_entries":profile.get("composition",{}).get("dictionary_entries",[]),"codepoint":f"U+{ord(character):04X}","unicode_name":unicodedata.name(character,"Unicode 名称暂未收录")}
+    lexical=info.get("meaning","常用字义资料尚未收录；外部词典释义会单独列出，不作为中文本义。")
+    external_meanings=_profile_external_meanings(profile)
+    dictionary_glosses=_profile_dictionary_glosses(profile)
+    dictionary_meanings=list(dict.fromkeys(
+        meaning for item in dictionary_glosses for meaning in item.get("definitions",[]) if meaning
+    ))
+    dictionary_readings=list(dict.fromkeys(
+        item.get("pinyin","") for item in dictionary_glosses if item.get("pinyin")
+    ))
+    return {"word":character,"kind":"单字","pinyin":"、".join(pinyin) if pinyin else "拼音资料待补充","character_meaning":lexical,"meaning":lexical,"programming_language":"中文原生编程语言（ZHONG）","programming_semantics":status,"programming_meaning":prog_meaning,"programming_options":programming,"how_to_write":"单字本身目前不能直接作为指令使用。只有项目语义状态为 active 且解析器已支持时，才能按对应语法编写。","child_explanation":"汉字的普通含义与编程语言定义是两回事；项目语义只有经过审核并接入编译器后才可执行。","readings":pinyin,"example":"","difficulty":"字库资料","status":definition.get("status","未登记"),"source":"汉字学习资料 + 导入语义档案 + ZHSS 项目语义注册表", "dictionary_sources":list(dict.fromkeys(item.get("source", "外部字典") for item in profile.get("lexical_meanings",{}).get("external_glosses",[]) + profile.get("lexical_meanings",{}).get("dictionary_glosses",[]) if isinstance(item, dict))), "dictionary_entries":profile.get("composition",{}).get("dictionary_entries",[]),"dictionary_glosses":dictionary_glosses,"dictionary_meanings":dictionary_meanings,"dictionary_readings":dictionary_readings,"external_meanings":external_meanings,"codepoint":f"U+{ord(character):04X}","unicode_name":unicodedata.name(character,"Unicode 名称暂未收录")}
 
 def search_instruction(query: str) -> list[dict]:
     query=query.strip()
