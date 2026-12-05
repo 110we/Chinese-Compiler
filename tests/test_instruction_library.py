@@ -1,4 +1,8 @@
 import unittest
+import json
+import os
+import tempfile
+from unittest.mock import patch
 from compiler.instruction_library import search_instruction, list_instructions
 
 class InstructionLibraryTests(unittest.TestCase):
@@ -28,6 +32,40 @@ class InstructionLibraryTests(unittest.TestCase):
         self.assertTrue(any(x["word"]=="行" for x in search_instruction("hang")))
     def test_operator_meaning_search(self):
         self.assertTrue(any(x["word"]=="+" for x in search_instruction("加")))
+
+    def test_imported_semantic_profile_enriches_character_lookup(self):
+        profile = {
+            "character": "龘",
+            "pronunciation": {"options": [{"value": "da2"}], "source": "test-unihan"},
+            "lexical_meanings": {
+                "external_glosses": [{"value": "龙行的样子"}],
+                "dictionary_glosses": [],
+            },
+            "composition": {"dictionary_entries": [{"simplified": "龘", "pinyin": "da2"}]},
+        }
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.flush()
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+                item = search_instruction("龘")[0]
+                self.assertIn("da2", item["pinyin"])
+                self.assertIn("龙行的样子", item["character_meaning"])
+                self.assertEqual(item["dictionary_entries"][0]["simplified"], "龘")
+                self.assertEqual(item["programming_semantics"], "未登记")
+
+    def test_imported_profile_pinyin_is_searchable(self):
+        profile = {
+            "character": "龘",
+            "pronunciation": {"options": [{"value": "da2"}]},
+            "lexical_meanings": {"external_glosses": []},
+            "composition": {"dictionary_entries": []},
+        }
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.flush()
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+                self.assertTrue(any(x["word"] == "龘" for x in search_instruction("da2")))
+
     def test_list_contains_core_instructions(self):
         words={x["word"] for x in list_instructions()}
         self.assertTrue({"变量","显示","若","循环","+","=="}.issubset(words))
