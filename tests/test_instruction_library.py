@@ -92,6 +92,48 @@ class InstructionLibraryTests(unittest.TestCase):
                 self.assertIn("虚构测试词条释义", item["character_meaning"])
                 self.assertIn("不是编程指令", item["programming_semantics"])
 
+
+    def test_profile_pinyin_uses_mandarin_and_dictionary_readings_only(self):
+        profile = {
+            "character": "龘",
+            "pronunciation": {
+                "options": [
+                    {"value": "da2", "property": "kMandarin"},
+                    {"value": "daat6", "property": "kCantonese"},
+                    {"value": "dá", "property": "kHanyuPinyin"},
+                ]
+            },
+            "lexical_meanings": {
+                "dictionary_glosses": [{"pinyin": "da2", "definitions": ["龙行的样子"]}],
+                "external_glosses": [],
+            },
+            "composition": {"dictionary_entries": [], "word_readings": []},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "semantic-profiles.jsonl"
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\\n", encoding="utf-8")
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
+                item = search_instruction("龘")[0]
+                self.assertIn("da2", item["pinyin"])
+                self.assertNotIn("daat6", item["pinyin"])
+                self.assertNotIn("dá", item["pinyin"])
+
+    def test_imported_cedict_reading_is_searchable_by_pinyin(self):
+        profile = {
+            "character": "龘",
+            "pronunciation": {"options": []},
+            "lexical_meanings": {
+                "dictionary_glosses": [{"pinyin": "da2", "definitions": ["龙行的样子"]}],
+                "external_glosses": [],
+            },
+            "composition": {"dictionary_entries": [], "word_readings": []},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "semantic-profiles.jsonl"
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\\n", encoding="utf-8")
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
+                self.assertTrue(any(x["word"] == "龘" for x in search_instruction("da2")))
+
     def test_list_contains_core_instructions(self):
         words={x["word"] for x in list_instructions()}
         self.assertTrue({"变量","显示","若","循环","+","=="}.issubset(words))
