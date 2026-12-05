@@ -55,6 +55,11 @@ jobs:
           .\dist\zhong.exe 环境
           choco install innosetup --no-progress -y
           iscc /DAppVersion=\${{ steps.version.outputs.value }} packaging/windows/zhong.iss
+      - name: 生成桌面安装包 SHA-256 清单
+        shell: bash
+        run: |
+          find dist -maxdepth 1 -type f -print0 | sort -z | xargs -0 -r sha256sum > dist/SHA256SUMS.txt
+          test -s dist/SHA256SUMS.txt
       - name: 保存桌面安装包
         uses: actions/upload-artifact@v4
         with:
@@ -64,6 +69,7 @@ jobs:
             dist/*.tar.gz
             dist/zhong.exe
             dist/*setup.exe
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -88,6 +94,11 @@ jobs:
       - name: 构建独立 Android APK 与 Termux 助手 APK
         working-directory: android
         run: gradle --no-daemon --no-parallel :app:assembleDebug :termux-launcher:assembleDebug
+      - name: 生成 Android APK SHA-256 清单
+        shell: bash
+        run: |
+          sha256sum app/build/outputs/apk/debug/*.apk termux-launcher/build/outputs/apk/debug/*.apk > SHA256SUMS.txt
+          test -s SHA256SUMS.txt
       - name: 保存 Android 安装包
         uses: actions/upload-artifact@v4
         with:
@@ -95,5 +106,6 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/termux-launcher/build/outputs/apk/debug/*.apk
+            android/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
