@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import keyword
+import re
 import sys
 import unicodedata
 from dataclasses import dataclass
@@ -156,7 +157,53 @@ def validate_backend_identifier(name: str, label: str = "标识符") -> None:
         raise CompileError(f"{label}与 Python 后端保留名称冲突：{name}")
 
 
+def normalize_natural_syntax(source: str) -> str:
+    """将有限、无歧义的自然中文语句糖衣转换为 0.2 语法；不做自由文本猜测。"""
+    comparison = {
+        "等于": "==", "不等于": "!=", "小于等于": "<=",
+        "大于等于": ">=", "小于": "<", "大于": ">",
+    }
+    output = []
+    for line in source.splitlines(keepends=True):
+        ending = "\\n" if line.endswith("\\n") else ""
+        body = line[:-1] if ending else line
+        if not body.strip() or body.lstrip().startswith("#"):
+            output.append(line)
+            continue
+        match = re.fullmatch(
+            r"(\\s*)(整数|小数|文本|字符串|布尔|布尔值|逻辑值|列表)\\s+([\\w]+)\\s+为\\s+(.+?)\\s*",
+            body,
+        )
+        if match:
+            indent, _type_name, name, expression = match.groups()
+            body = f"{indent}变量 {name} = {expression}"
+        else:
+            match = re.fullmatch(r"(\\s*)变量\\s+([\\w]+)\\s+为\\s+(.+?)\\s*", body)
+            if match:
+                indent, name, expression = match.groups()
+                body = f"{indent}变量 {name} = {expression}"
+        condition = re.fullmatch(r"(\\s*)(如果|当)\\s+(.+?)\\s+(不等于|小于等于|大于等于|等于|小于|大于)\\s+(.+?)\\s*\\{\\s*", body)
+        if condition:
+            indent, keyword_text, left, operator, right = condition.groups()
+            statement = "若" if keyword_text == "如果" else "循环"
+            body = f"{indent}{statement} ({left} {comparison[operator]} {right}) {{"
+        else:
+            condition = re.fullmatch(r"(\\s*)(如果|当)\\s+(.+?)\\s*\\{\\s*", body)
+            if condition:
+                indent, keyword_text, expression = condition.groups()
+                statement = "若" if keyword_text == "如果" else "循环"
+                body = f"{indent}{statement} ({expression}) {{"
+        update = re.fullmatch(r"(\\s*)([\\w]+)\\s+(加|减)\\s+(.+?)\\s*", body)
+        if update:
+            indent, name, operator, expression = update.groups()
+            symbol = "+" if operator == "加" else "-"
+            body = f"{indent}{name} = {name} {symbol} {expression}"
+        output.append(body + ending)
+    return "".join(output)
+
+
 def tokenize(source: str, registry: dict | None = None) -> list[Token]:
+    source = normalize_natural_syntax(source)
     registry = registry or load_registry()
     keyword_tokens = {
         word: definition["token"]
