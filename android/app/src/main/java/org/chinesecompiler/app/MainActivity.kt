@@ -556,8 +556,21 @@ class MainActivity : Activity() {
                                 }
                                 val dictionaryMeanings = item.optJSONArray("dictionary_meanings")
                                 if (dictionaryMeanings != null && dictionaryMeanings.length() > 0) {
-                                    append("\n词典释义：")
+                                    append("\n词典参考释义：")
                                     append((0 until dictionaryMeanings.length()).joinToString("；") { dictionaryMeanings.optString(it) })
+                                }
+                                val externalMeanings = item.optJSONArray("external_meanings")
+                                if (externalMeanings != null && externalMeanings.length() > 0) {
+                                    append("\n外部参考释义（Unihan，英文）：")
+                                    for (meaningIndex in 0 until minOf(externalMeanings.length(), 8)) {
+                                        val gloss = externalMeanings.getJSONObject(meaningIndex)
+                                        append("\n  ")
+                                        append(gloss.optString("value"))
+                                        append(" · ")
+                                        append(gloss.optString("source", "外部资料"))
+                                        append(" ")
+                                        append(gloss.optString("version"))
+                                    }
                                 }
                                 val dictionaryEntries = item.optJSONArray("dictionary_entries")
                                 if (dictionaryEntries != null && dictionaryEntries.length() > 0) {
