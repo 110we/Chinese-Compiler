@@ -56,6 +56,8 @@ def validate_registry(registry: dict) -> dict:
     supported_tokens = {
         "VAR", "SHOW", "IF", "ELSE", "WHILE", "FUNCTION", "RETURN",
         "TRUE", "FALSE", "NULL", "NOT", "AND", "OR", "BREAK", "CONTINUE",
+        "EQUAL", "EQEQ", "NE", "LT", "LE", "GT", "GE", "PLUS", "MINUS",
+        "STAR", "SLASH", "PERCENT",
     }
     single_characters = registry.get("single_characters", {})
     if not isinstance(single_characters, dict):
@@ -337,6 +339,13 @@ class Parser:
             name = self.take("IDENT").value
             self.take("EQUAL")
             return Node("reassign", name, [self.expression()])
+        if k == "IDENT" and self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].kind in {"PLUS", "MINUS"}:
+            name = self.take("IDENT").value
+            operation = self.current().kind
+            self.pos += 1
+            right = self.expression()
+            kind = "add" if operation == "PLUS" else "subtract"
+            return Node("reassign", name, [Node(kind, children=[Node("name", name), right])])
         if k == "IDENT" and self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].kind == "LBRACKET":
             saved = self.pos
             name = self.take("IDENT").value
@@ -348,11 +357,29 @@ class Parser:
                 return Node("index_assign", name, [index, self.expression()])
             self.pos = saved
         if k=="VAR":
-            self.take("VAR"); name=self.take("IDENT").value; self.take("EQUAL"); return Node("assign",name,[self.expression()])
+            declaration=self.take("VAR")
+            name=self.take("IDENT").value
+            self.take("EQUAL")
+            expression=self.expression()
+            declared_type={
+                "整数":"integer", "小数":"decimal",
+                "文本":"string", "布尔值":"boolean",
+            }.get(declaration.value)
+            return Node("assign",name,[expression],extra={"declared_type":declared_type} if declared_type else None)
         if k=="SHOW":
-            self.take("SHOW"); self.take("LPAREN"); e=self.expression(); self.take("RPAREN"); return Node("show",children=[e])
+            self.take("SHOW")
+            if self.current().kind == "LPAREN":
+                self.take("LPAREN"); e=self.expression(); self.take("RPAREN")
+            else:
+                e=self.expression()
+            return Node("show",children=[e])
         if k=="IF":
-            self.take("IF"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN"); body=self.braced()
+            self.take("IF")
+            if self.current().kind == "LPAREN":
+                self.take("LPAREN"); cond=self.expression(); self.take("RPAREN")
+            else:
+                cond=self.expression()
+            body=self.braced()
             after_body = self.pos
             self.skip_newlines()
             other=[]
@@ -360,7 +387,11 @@ class Parser:
             else: self.pos = after_body
             return Node("if",children=[cond],extra={"body":body,"else_body":other})
         if k=="WHILE":
-            self.take("WHILE"); self.take("LPAREN"); cond=self.expression(); self.take("RPAREN")
+            self.take("WHILE")
+            if self.current().kind == "LPAREN":
+                self.take("LPAREN"); cond=self.expression(); self.take("RPAREN")
+            else:
+                cond=self.expression()
             return Node("while",children=[cond],extra={"body":self.braced()})
         if k=="FUNCTION":
             self.take("FUNCTION"); name=self.take("IDENT").value; self.take("LPAREN"); params=[]
@@ -575,7 +606,13 @@ def check_types(nodes):
         for st in body:
             if st.kind=="assign":
                 validate_backend_identifier(str(st.value), "变量名")
-                st.inferred_type=infer(st.children[0],local); local[st.value]=st.inferred_type
+                st.inferred_type=infer(st.children[0],local)
+                declared_type=(st.extra or {}).get("declared_type")
+                if declared_type and st.inferred_type != declared_type:
+                    raise CompileError(
+                        f"变量 {st.value} 声明为 {declared_type}，但初始值类型为 {st.inferred_type}"
+                    )
+                local[st.value]=st.inferred_type
             elif st.kind=="index_assign":
                 validate_backend_identifier(str(st.value), "列表变量名")
                 if st.value not in local: raise CompileError(f"不能修改尚未定义的列表：{st.value}")
