@@ -1,6 +1,8 @@
 """面向初学者的汉字与编程指令查询库。"""
 from __future__ import annotations
 
+import json
+
 from .chinese_compiler import load_registry
 
 
@@ -104,3 +106,7 @@ def list_instructions() -> list[dict]:
     return [_entry(word, definition, "关键字/指令") for word, definition in words] + [
         _entry(word, definition, "运算符") for word, definition in operators
     ]
+
+
+def search_instruction_json(query: str) -> str:
+    return json.dumps(search_instruction(query), ensure_ascii=False)
