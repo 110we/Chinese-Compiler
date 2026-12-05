@@ -107,9 +107,6 @@ class MainActivity : Activity() {
     private lateinit var python: Python
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
-    private val sampleProgram = """变量 名称 = "中文编译器"
-显示("你好，" + 名称)
-"""
     private val controlFlowSample = """变量 计数 = 0
 若 (计数 == 0) {
     显示("你好，中文编译器！")
@@ -312,27 +309,27 @@ class MainActivity : Activity() {
     }
 
     private fun executeProgram() {
-        runInBackground("正在编译并运行…", runButton) {
+        runInBackground("正在编译并运行…") { source ->
             python.getModule("compiler.android_api")
-                .callAttr("execute_source", sourceEditor.text.toString()).toString()
+                .callAttr("execute_source", source).toString()
         }
     }
 
     private fun compileBytecode() {
-        runInBackground("正在生成 ZHBC…", bytecodeButton) {
+        runInBackground("正在生成 ZHBC…") { source ->
             python.getModule("compiler.android_api")
-                .callAttr("compile_to_bytecode", sourceEditor.text.toString()).toString()
+                .callAttr("compile_to_bytecode", source).toString()
         }
     }
 
-    private fun runInBackground(label: String, button: Button, operation: () -> String) {
+    private fun runInBackground(label: String, operation: (String) -> String) {
         val source = sourceEditor.text.toString()
         runButton.isEnabled = false
         bytecodeButton.isEnabled = false
         statusView.text = label
         worker.execute {
             val resultText = try {
-                val response = JSONObject(operation())
+                val response = JSONObject(operation(source))
                 if (response.optBoolean("ok")) {
                     if (response.has("output")) response.optString("output")
                     else JSONObject(response.getString("bytecode")).toString(2)
