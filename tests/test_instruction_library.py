@@ -2,6 +2,7 @@ import unittest
 import json
 import os
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from compiler.instruction_library import search_instruction, list_instructions
 
@@ -43,10 +44,10 @@ class InstructionLibraryTests(unittest.TestCase):
             },
             "composition": {"dictionary_entries": [{"simplified": "龘", "pinyin": "da2"}]},
         }
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
-            stream.flush()
-            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "semantic-profiles.jsonl"
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
                 item = search_instruction("龘")[0]
                 self.assertIn("da2", item["pinyin"])
                 self.assertIn("龙行的样子", item["character_meaning"])
@@ -60,10 +61,10 @@ class InstructionLibraryTests(unittest.TestCase):
             "lexical_meanings": {"external_glosses": []},
             "composition": {"dictionary_entries": []},
         }
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
-            stream.flush()
-            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "semantic-profiles.jsonl"
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
                 self.assertTrue(any(x["word"] == "龘" for x in search_instruction("da2")))
 
 
@@ -81,10 +82,10 @@ class InstructionLibraryTests(unittest.TestCase):
                 "source": "CC-CEDICT",
             }]},
         }
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
-            stream.flush()
-            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+        with tempfile.TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "semantic-profiles.jsonl"
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
                 item = search_instruction("龘龙")[0]
                 self.assertEqual(item["kind"], "词典词条")
                 self.assertIn("da2 long2", item["pinyin"])
