@@ -25,4 +25,6 @@ Termux 助手不会静默安装 Termux。必须先安装 Termux，并在其设�
 
 在应用的“查询侧栏”中点击“导入汉字资料（JSONL）”，选择由 `zhong 字符库 构建` 生成的 `semantic-profiles.jsonl`。应用会在后台校验 JSONL 记录与字符标识，并复制到私有数据目录；之后普通话拼音、外部英文参考释义和组合词查询会优先使用该档案；英文词典释义会与中文常用字义分开展示。导入文件限制为 512 MB、最多 150,000 条记录。普通词典释义不会被提升为 ZHONG 可执行指令。
 
-`Android APK 构建验证` 工作流会在维护分支构建两个 Debug APK 并保存短期 CI 工件；它不创建 Release，也不发布应用。
+`Android APK 构建验证` 工作流会在维护分支构建两个 Debug APK，并检查包名、签名和文件完整性。
+
+`跨平台安装包构建` 工作流默认生成 Debug APK。若 GitHub Actions Secrets 配齐 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`，还会额外构建并验证签名后的 Release APK。keystore 必须由项目所有者保管并备份；同一应用后续升级必须沿用相同签名密钥。
