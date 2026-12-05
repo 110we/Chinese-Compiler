@@ -1,7 +1,10 @@
 [Setup]
 AppId={{E3C21A11-8A3E-4C67-9C8B-4B68F1B0D201}
 AppName=中文原生编译器
-AppVersion=0.1.0
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+AppVersion={#AppVersion}
 AppPublisher=Chinese Native Compiler Project
 DefaultDirName={autopf}\中文原生编译器
 DefaultGroupName=中文原生编译器

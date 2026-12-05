@@ -27,12 +27,19 @@ jobs:
             target: linux
           - os: windows-2022
             target: windows
-    runs-on: ${{ matrix.os }}
+    runs-on: \${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 读取统一项目版本
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)"
+          test -n "$VERSION"
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
       - name: 构建 Linux 安装包
         if: matrix.target == 'linux'
         run: bash packaging/linux/build-package.sh
@@ -44,11 +51,11 @@ jobs:
           pyinstaller --clean --noconfirm packaging/zhong.spec
           .\dist\zhong.exe 环境
           choco install innosetup --no-progress -y
-          iscc packaging/windows/zhong.iss
+          iscc /DAppVersion=\${{ steps.version.outputs.value }} packaging/windows/zhong.iss
       - name: 保存桌面安装包
         uses: actions/upload-artifact@v4
         with:
-          name: zhong-${{ matrix.target }}-installers
+          name: zhong-\${{ matrix.target }}-installers
           path: |
             dist/*.deb
             dist/*.tar.gz
