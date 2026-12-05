@@ -266,6 +266,8 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             node = node.setdefault(char, {})
         node[""] = token_kind
     tokens: list[Token] = []
+    # 自然中文运算词必须独立成词，避免把“加一”“小于阈值”等合法标识符拆开。
+    boundary_tokens = {"EQUAL", "EQEQ", "NE", "LT", "LE", "GT", "GE", "PLUS", "MINUS", "STAR", "SLASH", "PERCENT"}
     i, line, col = 0, 1, 1
     punctuation = {"(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE", "[": "LBRACKET", "]": "RBRACKET", ",": "COMMA", "=": "EQUAL", "+": "PLUS", "-": "MINUS", "*": "STAR", "/": "SLASH", "%": "PERCENT", "<": "LT", ">": "GT"}
     multi = {"==": "EQEQ", "!=": "NE", "<=": "LE", ">=": "GE"}
@@ -343,11 +345,18 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
                     best = (cursor, node[""])
             if best is not None:
                 end, kind = best
-                value = source[i:end]
-                tokens.append(Token(kind, value, line, col))
-                col += end - i
-                i = end
-                continue
+                if kind in boundary_tokens:
+                    left_is_identifier = i > 0 and is_identifier_continue(source[i - 1])
+                    right_is_identifier = end < len(source) and is_identifier_continue(source[end])
+                    if left_is_identifier or right_is_identifier:
+                        best = None
+                if best is not None:
+                    end, kind = best
+                    value = source[i:end]
+                    tokens.append(Token(kind, value, line, col))
+                    col += end - i
+                    i = end
+                    continue
             while i < len(source) and is_identifier_continue(source[i]):
                 i += 1
                 col += 1
