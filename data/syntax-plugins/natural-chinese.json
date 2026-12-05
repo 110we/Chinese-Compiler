@@ -1,0 +1,16 @@
+{
+  "id": "natural-chinese",
+  "name": "自然中文语法",
+  "version": "1.0.0",
+  "description": "将常用自然中文控制词映射到现有条件、循环和输出语法。",
+  "aliases": {
+    "打印": "SHOW",
+    "如果": "IF",
+    "要不然": "ELSE",
+    "当": "WHILE",
+    "函数定义": "FUNCTION",
+    "返回值": "RETURN",
+    "真值": "TRUE",
+    "假值": "FALSE"
+  }
+}
