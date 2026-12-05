@@ -90,7 +90,7 @@ class InstructionLibraryTests(unittest.TestCase):
                 item = search_instruction("龘龙")[0]
                 self.assertEqual(item["kind"], "词典词条")
                 self.assertIn("da2 long2", item["pinyin"])
-                self.assertIn("虚构测试词条释义", item["character_meaning"])
+                self.assertIn("虚构测试词条释义", item["dictionary_meanings"])
                 self.assertIn("不是编程指令", item["programming_semantics"])
 
 
