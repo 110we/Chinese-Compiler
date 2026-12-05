@@ -5,7 +5,7 @@ import os
 import site
 import sys
 import sysconfig
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 PACKAGE_DATA = Path(__file__).resolve().parents[1] / "data"
 DATA_ENVIRONMENT_VARIABLE = "CHINESE_COMPILER_DATA_DIR"
@@ -17,14 +17,11 @@ def _data_roots() -> list[Path]:
     if override:
         roots.append(Path(override).expanduser())
 
-    # Also support running a checkout while the imported Python package comes
-    # from site-packages (a common situation after an earlier pip installation).
     current = Path.cwd()
     for directory in (current, *current.parents):
         roots.append(directory / "data")
 
     roots.append(PACKAGE_DATA)
-    # data_files are installed below the active scheme's data directory.
     for scheme in (None, "posix_user", "nt_user"):
         try:
             value = sysconfig.get_path("data", scheme=scheme) if scheme else sysconfig.get_path("data")
@@ -40,24 +37,52 @@ def _data_roots() -> list[Path]:
     unique: list[Path] = []
     seen: set[str] = set()
     for root in roots:
-        key = str(root.expanduser())
+        expanded = root.expanduser()
+        key = str(expanded)
         if key not in seen:
             seen.add(key)
-            unique.append(root.expanduser())
+            unique.append(expanded)
     return unique
 
 
-def resolve_data_file(relative_path: str | Path) -> Path:
-    """Find a packaged data file; reject paths escaping configured data roots."""
-    relative = Path(relative_path)
-    if relative.is_absolute() or ".." in relative.parts:
+def _validated_relative_path(value: str | Path) -> Path:
+    raw = str(value)
+    normalized = raw.replace("\\", "/")
+    windows_path = PureWindowsPath(raw)
+    relative = Path(normalized)
+    if (
+        not raw
+        or "\x00" in raw
+        or relative.is_absolute()
+        or windows_path.is_absolute()
+        or bool(windows_path.drive)
+        or any(part == ".." for part in normalized.split("/"))
+    ):
         raise ValueError("数据文件路径必须是数据目录内的相对路径")
+    return relative
 
+
+def resolve_data_file(relative_path: str | Path) -> Path:
+    """Find a packaged data file without following links outside its data root."""
+    relative = _validated_relative_path(relative_path)
     roots = _data_roots()
+
     for root in roots:
         candidate = root / relative
-        if candidate.is_file():
-            return candidate
+        try:
+            resolved_root = root.resolve(strict=False)
+            resolved_candidate = candidate.resolve(strict=False)
+        except (OSError, RuntimeError):
+            continue
 
-    # Return the source-tree candidate so callers can produce a useful missing-file error.
-    return roots[0] / relative if roots else PACKAGE_DATA / relative
+        try:
+            resolved_candidate.relative_to(resolved_root)
+        except ValueError as exc:
+            if candidate.exists() or candidate.is_symlink():
+                raise ValueError("数据文件符号链接不能越过数据目录") from exc
+            continue
+
+        if resolved_candidate.is_file():
+            return resolved_candidate
+
+    return (roots[0] / relative) if roots else (PACKAGE_DATA / relative)
