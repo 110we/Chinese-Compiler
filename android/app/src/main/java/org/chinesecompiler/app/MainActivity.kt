@@ -565,6 +565,14 @@ class MainActivity : Activity() {
                                         if (definitions != null) {
                                             append((0 until minOf(definitions.length(), 3)).joinToString("；") { definitions.optString(it) })
                                         }
+                                        val source = entry.optString("source")
+                                        val release = entry.optString("source_release")
+                                        val license = entry.optString("license")
+                                        if (source.isNotBlank() || release.isNotBlank() || license.isNotBlank()) {
+                                            append(" [")
+                                            append(listOf(source, release, license).filter { it.isNotBlank() }.joinToString(" · "))
+                                            append("]")
+                                        }
                                     }
                                 }
                                 val dictionarySources = item.optJSONArray("dictionary_sources")
