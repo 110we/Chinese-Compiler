@@ -35,6 +35,10 @@ jobs:
         run: |
           python -m pip install .
           zhong 环境
+          zhong 查询库 查询 显示
+          zhong 查询库 查询 加
+          zhong 查询库 查询 行
+          zhong 查询库 全部
           python -c "import subprocess, tempfile; d=tempfile.TemporaryDirectory(); subprocess.run(['zhong', '环境'], cwd=d.name, check=True); d.cleanup()"
           zhong 运行 examples/hello.zhong
           zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
