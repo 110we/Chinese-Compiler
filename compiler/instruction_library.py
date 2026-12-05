@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 _PROFILE_CACHE: dict[str, dict] = {}
+_PROFILE_OFFSET_INDEX: dict[str, dict] = {}
 
 def _profile_candidates() -> list[Path]:
     configured = os.environ.get("CHINESE_COMPILER_SEMANTIC_PROFILES")
@@ -25,58 +26,95 @@ def _profile_candidates() -> list[Path]:
             unique.append(path)
     return unique
 
+def _profile_readings(profile: dict) -> list[str]:
+    """只把普通话拼音作为拼音检索；保留词典与语境读音候选。"""
+    values = []
+    pronunciation = profile.get("pronunciation", {})
+    for item in pronunciation.get("options", []):
+        if isinstance(item, dict):
+            prop = item.get("property")
+            if prop and prop != "kMandarin":
+                continue
+            value = item.get("pinyin") or item.get("value")
+        else:
+            value = str(item)
+        if value and value not in values:
+            values.append(value)
+    lexical = profile.get("lexical_meanings", {})
+    for item in lexical.get("dictionary_glosses", []):
+        value = item.get("pinyin") if isinstance(item, dict) else None
+        if value and value not in values:
+            values.append(value)
+    composition = profile.get("composition", {})
+    for item in composition.get("word_readings", []):
+        value = item.get("syllable") if isinstance(item, dict) else None
+        if value and value not in values:
+            values.append(value)
+    return values
+
 def _load_profile_index(characters: set[str] | None = None, pinyin_query: str | None = None) -> dict[str, dict]:
-    """按需流式读取逐字档案，避免把十万字完整档案一次性载入内存。"""
+    """首次建立轻量字节偏移索引，之后只读取命中的逐字 JSONL 记录。"""
     wanted = characters or set()
     for path in _profile_candidates():
         try:
             stat = path.stat()
             cache_key = f"{path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
             cached = _PROFILE_CACHE.setdefault(cache_key, {})
-            if wanted and wanted.issubset(cached):
-                return {character: cached[character] for character in wanted}
-            found = {}
-            with path.open("r", encoding="utf-8") as stream:
-                for line in stream:
-                    if not line.strip():
-                        continue
-                    try:
-                        record = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if not isinstance(record, dict):
-                        continue
-                    character = record.get("character")
-                    if not isinstance(character, str) or len(character) != 1:
-                        continue
-                    if character in wanted:
-                        found[character] = record
-                    elif pinyin_query:
-                        readings = _profile_readings(record)
-                        if any(pinyin_query in _normalize_pinyin(value) for value in readings):
-                            found[character] = record
-            if wanted:
-                cached.update(found)
-                return {character: cached[character] for character in wanted if character in cached}
+            index = _PROFILE_OFFSET_INDEX.get(cache_key)
+            if index is None:
+                offsets: dict[str, int] = {}
+                pinyin_characters: dict[str, set[str]] = {}
+                with path.open("rb") as stream:
+                    while True:
+                        offset = stream.tell()
+                        raw = stream.readline()
+                        if not raw:
+                            break
+                        if not raw.strip():
+                            continue
+                        try:
+                            record = json.loads(raw)
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+                            continue
+                        if not isinstance(record, dict):
+                            continue
+                        character = record.get("character")
+                        if not isinstance(character, str) or len(character) != 1:
+                            continue
+                        offsets[character] = offset
+                        for reading in _profile_readings(record):
+                            normalized = _normalize_pinyin(reading)
+                            if normalized:
+                                pinyin_characters.setdefault(normalized, set()).add(character)
+                index = {"offsets": offsets, "pinyin": pinyin_characters}
+                _PROFILE_OFFSET_INDEX.clear()
+                _PROFILE_OFFSET_INDEX[cache_key] = index
+            selected = set(wanted)
             if pinyin_query:
-                return found
-            return found
+                normalized_query = _normalize_pinyin(pinyin_query)
+                for reading, matches in index["pinyin"].items():
+                    if normalized_query and normalized_query in reading:
+                        selected.update(matches)
+            missing = selected.difference(cached)
+            if missing:
+                with path.open("rb") as stream:
+                    for character in missing:
+                        offset = index["offsets"].get(character)
+                        if offset is None:
+                            continue
+                        stream.seek(offset)
+                        raw = stream.readline()
+                        try:
+                            record = json.loads(raw)
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+                            continue
+                        if isinstance(record, dict):
+                            cached[character] = record
+            return {character: cached[character] for character in selected if character in cached}
         except OSError:
             continue
     return {}
 
-
-def _profile_readings(profile: dict) -> list[str]:
-    values = []
-    pronunciation = profile.get("pronunciation", {})
-    for item in pronunciation.get("options", []):
-        if isinstance(item, dict):
-            value = item.get("pinyin") or item.get("value")
-        else:
-            value = str(item)
-        if value and value not in values:
-            values.append(value)
-    return values
 
 def _profile_meanings(profile: dict) -> list[str]:
     meanings = []
