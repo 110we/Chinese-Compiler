@@ -19,6 +19,7 @@ from .encoding import EncodingError, encode_character, decode_symbol_id, validat
 from .cedict_import import LexiconError, import_cedict, lookup_word, segment_text, select_word_entry
 from .paths import resolve_data_file
 from .syntax_plugins import install_plugin, uninstall_plugin, plugin_report
+from .instruction_library import search_instruction, list_instructions
 
 
 def environment_report() -> int:
@@ -146,6 +147,12 @@ def main(argv: list[str] | None = None) -> int:
     lexicon_segment = lexicon_commands.add_parser("分词", help="按最长匹配分析文本，不丢弃未识别字符")
     lexicon_segment.add_argument("text")
     lexicon_segment.add_argument("--词库", dest="lexicon_path", default="build/cedict.jsonl")
+    library_parser = commands.add_parser("查询库", aliases=["dictionary"], help="查询汉字、关键字和编程指令")
+    library_commands = library_parser.add_subparsers(dest="library_command")
+    library_search = library_commands.add_parser("查询", aliases=["search"], help="按汉字、词语或指令查询")
+    library_search.add_argument("word")
+    library_commands.add_parser("全部", aliases=["list"], help="列出全部已登记指令和运算符")
+
     syntax_parser = commands.add_parser("语法包", aliases=["syntax"], help="列出、安装和卸载中文语法包")
     syntax_commands = syntax_parser.add_subparsers(dest="syntax_command")
     syntax_commands.add_parser("列出", aliases=["list"], help="列出可用语法包")
@@ -157,6 +164,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command in {"查询库", "dictionary"}:
+            entries = search_instruction(args.word) if args.library_command in {"查询", "search"} else list_instructions()
+            print(json.dumps(entries, ensure_ascii=False, indent=2))
+            return 0
         if args.command in {"语法包", "syntax"}:
             if args.syntax_command in {"列出", "list"}:
                 print(json.dumps(plugin_report(), ensure_ascii=False, indent=2))
