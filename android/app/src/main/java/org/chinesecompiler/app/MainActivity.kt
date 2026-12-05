@@ -439,6 +439,37 @@ class MainActivity : Activity() {
                                 append(item.optString("programming_semantics", item.optString("token")))
                                 append("\n编程语言中的意思：")
                                 append(item.optString("programming_meaning", item.optString("meaning")))
+                                val dictionaryReadings = item.optJSONArray("dictionary_readings")
+                                if (dictionaryReadings != null && dictionaryReadings.length() > 0) {
+                                    append("\n词典读音：")
+                                    append((0 until dictionaryReadings.length()).joinToString("；") { dictionaryReadings.optString(it) })
+                                }
+                                val dictionaryMeanings = item.optJSONArray("dictionary_meanings")
+                                if (dictionaryMeanings != null && dictionaryMeanings.length() > 0) {
+                                    append("\n词典释义：")
+                                    append((0 until dictionaryMeanings.length()).joinToString("；") { dictionaryMeanings.optString(it) })
+                                }
+                                val dictionaryEntries = item.optJSONArray("dictionary_entries")
+                                if (dictionaryEntries != null && dictionaryEntries.length() > 0) {
+                                    append("\n相关词典词条：")
+                                    for (entryIndex in 0 until minOf(dictionaryEntries.length(), 8)) {
+                                        val entry = dictionaryEntries.getJSONObject(entryIndex)
+                                        append("\n  ")
+                                        append(entry.optString("simplified", entry.optString("traditional")))
+                                        append("（")
+                                        append(entry.optString("pinyin", "读音待补充"))
+                                        append("）：")
+                                        val definitions = entry.optJSONArray("definitions")
+                                        if (definitions != null) {
+                                            append((0 until minOf(definitions.length(), 3)).joinToString("；") { definitions.optString(it) })
+                                        }
+                                    }
+                                }
+                                val dictionarySources = item.optJSONArray("dictionary_sources")
+                                if (dictionarySources != null && dictionarySources.length() > 0) {
+                                    append("\n词典来源：")
+                                    append((0 until dictionarySources.length()).joinToString("、") { dictionarySources.optString(it) })
+                                }
                                 append("\n写法：")
                                 append(item.optString("how_to_write", "请查看语法说明。"))
                                 append("\n词条状态：")
