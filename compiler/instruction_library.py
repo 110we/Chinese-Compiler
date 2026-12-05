@@ -25,32 +25,46 @@ def _profile_candidates() -> list[Path]:
             unique.append(path)
     return unique
 
-def _load_profile_index() -> dict[str, dict]:
-    """读取语义档案 JSONL；词典/读音只作为语言资料，不提升为编程语义。"""
+def _load_profile_index(characters: set[str] | None = None, pinyin_query: str | None = None) -> dict[str, dict]:
+    """按需流式读取逐字档案，避免把十万字完整档案一次性载入内存。"""
+    wanted = characters or set()
     for path in _profile_candidates():
         try:
             stat = path.stat()
             cache_key = f"{path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
-            if cache_key in _PROFILE_CACHE:
-                return _PROFILE_CACHE[cache_key]
-            profiles = {}
+            cached = _PROFILE_CACHE.setdefault(cache_key, {})
+            if wanted and wanted.issubset(cached):
+                return {character: cached[character] for character in wanted}
+            found = {}
             with path.open("r", encoding="utf-8") as stream:
-                for line_number, line in enumerate(stream, 1):
+                for line in stream:
                     if not line.strip():
                         continue
                     try:
                         record = json.loads(line)
                     except json.JSONDecodeError:
                         continue
+                    if not isinstance(record, dict):
+                        continue
                     character = record.get("character")
-                    if isinstance(character, str) and len(character) == 1:
-                        profiles[character] = record
-            _PROFILE_CACHE.clear()
-            _PROFILE_CACHE[cache_key] = profiles
-            return profiles
+                    if not isinstance(character, str) or len(character) != 1:
+                        continue
+                    if character in wanted:
+                        found[character] = record
+                    elif pinyin_query:
+                        readings = _profile_readings(record)
+                        if any(pinyin_query in _normalize_pinyin(value) for value in readings):
+                            found[character] = record
+            if wanted:
+                cached.update(found)
+                return {character: cached[character] for character in wanted if character in cached}
+            if pinyin_query:
+                return found
+            return found
         except OSError:
             continue
     return {}
+
 
 def _profile_readings(profile: dict) -> list[str]:
     values = []
@@ -189,7 +203,7 @@ def _single_character_entry(character: str, definition: dict | None = None, lear
 def search_instruction(query: str) -> list[dict]:
     query=query.strip()
     if not query: return []
-    normalized=_normalize_pinyin(query); registry=load_registry(); profiles=_load_profile_index(); learning=_merge_profile_learning(_load_learning_data(),profiles); zhss=_zhss_by_character()
+    normalized=_normalize_pinyin(query); registry=load_registry(); has_hanzi=any(ord(character)>127 for character in query); profiles=_load_profile_index(set(query) if has_hanzi else None, None if has_hanzi else normalized); learning=_merge_profile_learning(_load_learning_data(),profiles); zhss=_zhss_by_character()
     results=[]; seen=set()
     def add(item):
         key=(item["word"],item["kind"])
@@ -218,7 +232,7 @@ def search_instruction(query: str) -> list[dict]:
     return results
 
 def list_instructions() -> list[dict]:
-    profiles=_load_profile_index(); learning=_merge_profile_learning(_load_learning_data(),profiles); registry=load_registry()
+    registry=load_registry(); words=set(registry.get("keywords",{})) | set(registry.get("operators",{})); characters={character for word in words for character in word if ord(character)>127}; profiles=_load_profile_index(characters); learning=_merge_profile_learning(_load_learning_data(),profiles)
     return [_entry(w,d,"关键字/指令",learning) for w,d in registry.get("keywords",{}).items()]+[_entry(w,d,"运算符",learning) for w,d in registry.get("operators",{}).items()]
 
 def search_instruction_json(query: str) -> str:
