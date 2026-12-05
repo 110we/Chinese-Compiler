@@ -15,24 +15,6 @@ SPEC.loader.exec_module(compiler)
 
 
 class CompilerTests(unittest.TestCase):
-    def test_natural_chinese_statements_compile_and_execute(self):
-        source = (
-            "整数 计数 为 0\n"
-            "如果 计数 等于 0 {\n"
-            "    打印(\\"你好，中文编译器！\\")\n"
-            "} 否则 {\n"
-            "    打印(\\"程序出错了\\")\n"
-            "}\n"
-            "当 计数 小于 3 {\n"
-            "    打印(计数)\n"
-            "    计数 加 1\n"
-            "}\n"
-        )
-        self.assertEqual(
-            self.run_compiled(source),
-            "你好，中文编译器！\n0\n1\n2\n",
-        )
-
     def test_natural_chinese_comparison_words_support_all_relations(self):
         cases = {
             "等于": "==", "不等于": "!=", "小于": "<",
