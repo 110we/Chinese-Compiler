@@ -117,7 +117,7 @@ class InstructionLibraryTests(unittest.TestCase):
                 item = search_instruction("龘")[0]
                 self.assertIn("da2", item["pinyin"])
                 self.assertNotIn("daat6", item["pinyin"])
-                self.assertNotIn("dá", item["pinyin"])
+                self.assertIn("dá", item["pinyin"])
 
     def test_imported_cedict_reading_is_searchable_by_pinyin(self):
         profile = {
