@@ -30,7 +30,7 @@ jobs:
             target: linux
           - os: windows-2022
             target: windows
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,7 +54,7 @@ jobs:
           pyinstaller --clean --noconfirm packaging/zhong.spec
           .\dist\zhong.exe 环境
           choco install innosetup --no-progress -y
-          iscc /DAppVersion=\${{ steps.version.outputs.value }} packaging/windows/zhong.iss
+          iscc /DAppVersion=${{ steps.version.outputs.value }} packaging/windows/zhong.iss
       - name: 生成桌面安装包 SHA-256 清单
         shell: bash
         run: |
@@ -63,7 +63,7 @@ jobs:
       - name: 保存桌面安装包
         uses: actions/upload-artifact@v4
         with:
-          name: zhong-\${{ matrix.target }}-installers
+          name: zhong-${{ matrix.target }}-installers
           path: |
             dist/*.deb
             dist/*.tar.gz
