@@ -225,6 +225,28 @@ class CompilerTests(unittest.TestCase):
                 resolved = resolve_data_file("semantics/registry.json")
             self.assertEqual(resolved, registry_path)
 
+    def test_natural_chinese_syntax_without_parentheses(self):
+        source = (
+            "整数 计数 为 0\n"
+            "如果 计数 等于 0 {\n"
+            '    打印("你好，中文编译器！")\n'
+            "} 否则 {\n"
+            '    打印("程序出错了")\n'
+            "}\n"
+            "当 计数 小于 3 {\n"
+            "    打印(计数)\n"
+            "    计数 加 1\n"
+            "}\n"
+        )
+        self.assertEqual(self.run_compiled(source), "你好，中文编译器！\n0\n1\n2\n")
+
+    def test_natural_typed_declaration_rejects_mismatched_value(self):
+        with self.assertRaisesRegex(compiler.CompileError, "声明为 integer"):
+            compiler.compile_source('整数 计数 为 "不是整数"')
+
+    def test_natural_chinese_output_without_parentheses(self):
+        self.assertEqual(self.run_compiled('打印 "你好"'), "你好\n")
+
     def test_keywords_are_loaded_from_registry(self):
         registry = compiler.load_registry()
         self.assertEqual(registry["keywords"]["变量"]["token"], "VAR")
