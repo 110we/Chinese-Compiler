@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/110we/Chinese-Compiler.git"
-BRANCH="maintenance/legacy-compiler"
+BRANCH="maintenance/editor-ux-optimization"
 INSTALL_DIR="${HOME}/Chinese-Compiler"
 BIN_DIR="${HOME}/.local/bin"
 VENV_DIR="${INSTALL_DIR}/.venv"
