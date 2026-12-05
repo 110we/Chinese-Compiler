@@ -186,41 +186,92 @@ class MainActivity : Activity() {
     }
 
     private fun buildInterface() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        fun label(value: String, size: Float = 12f, color: Int = Color.rgb(190, 200, 215)) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+            }
+        fun panel(background: Int = Color.rgb(25, 29, 36), pad: Int = 12) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+                setBackgroundColor(background)
+            }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 12, 14, 12)
-            setBackgroundColor(Color.rgb(17, 20, 26))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.rgb(13, 16, 21))
         }
-        val header = LinearLayout(this).apply {
+
+        // Harness 顶栏：品牌、工作区状态与常用动作。
+        val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(5), dp(8), dp(9))
+            setBackgroundColor(Color.rgb(19, 23, 30))
         }
-        val titleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleBlock.addView(TextView(this).apply {
-            text = "中文原生编译器"
-            textSize = 20f
-            setTextColor(Color.rgb(238, 242, 248))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(label("中文编译器", 17f, Color.rgb(240, 243, 248)).apply {
             typeface = Typeface.DEFAULT_BOLD
         })
-        titleBlock.addView(TextView(this).apply {
-            text = "ZHONG  •  SOURCE EDITOR"
-            textSize = 10f
-            setTextColor(Color.rgb(130, 145, 165))
-        })
-        header.addView(titleBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val libraryButton = smallButton("查询侧栏") { toggleInstructionSidebar() }
-        header.addView(libraryButton)
-        val sampleButton = smallButton("载入示例") { sourceEditor.setText(controlFlowSample) }
-        header.addView(sampleButton)
-        root.addView(header)
+        brand.addView(label("ZHONG  /  WORKSPACE", 9f, Color.rgb(125, 145, 170)))
+        topBar.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        topBar.addView(smallButton("查询库") { toggleInstructionSidebar() })
+        topBar.addView(smallButton("示例") { sourceEditor.setText(controlFlowSample) })
+        root.addView(topBar)
 
-        statusView = TextView(this).apply {
-            text = "就绪  ·  UTF-8  ·  中文语法"
-            textSize = 11f
-            setTextColor(Color.rgb(145, 160, 180))
-            setPadding(2, 10, 2, 8)
+        statusView = label("● 就绪    UTF-8    中文语法", 10f, Color.rgb(135, 155, 180)).apply {
+            setPadding(dp(7), dp(8), dp(7), dp(8))
         }
         root.addView(statusView)
+
+        // 主工作区：导航栏 / 编辑器 / 查询面板。
+        val workspace = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(17, 20, 26))
+        }
+        val navigation = panel(Color.rgb(20, 24, 31), 5)
+        navigation.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        listOf("⌂" to "工作区", "▤" to "文件", "⌕" to "查询", "⚙" to "设置").forEach { (icon, caption) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(9), dp(3), dp(9))
+            }
+            item.addView(label(icon, 20f, Color.rgb(155, 180, 210)))
+            item.addView(label(caption, 8f, Color.rgb(125, 140, 160)))
+            navigation.addView(item, LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.WRAP_CONTENT))
+            item.setOnClickListener {
+                if (caption == "查询") toggleInstructionSidebar()
+                else if (caption == "工作区") {
+                    sourceEditor.visibility = View.VISIBLE
+                    lookupPanel.visibility = View.GONE
+                } else {
+                    statusView.text = if (caption == "文件") "当前版本：单文件编辑模式；项目文件管理仍在完善中。"
+                        else "设置面板尚未接入，当前运行配置保持不变。"
+                }
+            }
+        }
+        workspace.addView(navigation, LinearLayout.LayoutParams(dp(58), ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val editorColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+        }
+        val editorHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(4), dp(5), dp(8))
+        }
+        editorHeader.addView(label("●  main.zhong", 12f, Color.rgb(225, 232, 242)).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        editorHeader.addView(label("ZHONG", 9f, Color.rgb(115, 155, 205)))
+        editorColumn.addView(editorHeader)
 
         sourceEditor = CodeEditor(this).apply {
             setText(controlFlowSample)
@@ -229,64 +280,62 @@ class MainActivity : Activity() {
         sourceEditor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                statusView.text = "编辑中  ·  ${s?.lines()?.size ?: 1} 行  ·  ${s?.length ?: 0} 字符"
+                statusView.text = "● 编辑中    ${s?.lines()?.size ?: 1} 行    ${s?.length ?: 0} 字符"
                 applySyntaxHighlighting()
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        val workspace = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        workspace.addView(sourceEditor, LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+        editorColumn.addView(sourceEditor, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        workspace.addView(editorColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+
         lookupPanel = buildInstructionSidebar().apply { visibility = View.GONE }
         workspace.addView(lookupPanel, LinearLayout.LayoutParams(
-            (300 * resources.displayMetrics.density).toInt(),
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ).apply { leftMargin = (10 * resources.displayMetrics.density).toInt() })
+            dp(290), ViewGroup.LayoutParams.MATCH_PARENT
+        ).apply { leftMargin = dp(6) })
         root.addView(workspace, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { bottomMargin = (10 * resources.displayMetrics.density).toInt() })
+        ).apply { bottomMargin = dp(8) })
 
-        val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        runButton = actionButton("▶ 运行") { executeProgram() }
-        bytecodeButton = actionButton("生成 ZHBC") { compileBytecode() }
-        actionRow.addView(runButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 6 })
-        actionRow.addView(bytecodeButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 6 })
-        root.addView(actionRow)
-
-        val outputHeader = LinearLayout(this).apply {
+        // 操作栏与底部终端区域。
+        val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(2, 12, 2, 6)
+            setPadding(dp(2), dp(2), dp(2), dp(5))
         }
-        outputHeader.addView(TextView(this).apply {
-            text = "运行输出"
-            textSize = 14f
+        runButton = actionButton("▶ 运行") { executeProgram() }
+        bytecodeButton = actionButton("生成 ZHBC") { compileBytecode() }
+        actionRow.addView(runButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) })
+        actionRow.addView(bytecodeButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(5) })
+        root.addView(actionRow)
+
+        val terminalHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(7), dp(5), dp(6))
+        }
+        terminalHeader.addView(label("终端 / 运行输出", 12f, Color.rgb(220, 228, 238)).apply {
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(220, 228, 238))
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        outputHeader.addView(smallButton("清空") {
-            outputView.text = "运行结果将显示在这里。"
-        })
-        root.addView(outputHeader)
+        terminalHeader.addView(smallButton("清空") { outputView.text = "运行结果将显示在这里。" })
+        root.addView(terminalHeader)
 
         outputView = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.rgb(190, 205, 220))
             setTextIsSelectable(true)
             text = "运行结果将显示在这里。"
-            setPadding(12, 10, 12, 10)
-            setBackgroundColor(Color.rgb(24, 27, 33))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setBackgroundColor(Color.rgb(20, 24, 31))
         }
         val outputScroll = ScrollView(this).apply {
             isFillViewport = true
             addView(outputView)
         }
         root.addView(outputScroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.75f
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.34f
         ))
         setContentView(root)
         applySyntaxHighlighting()
