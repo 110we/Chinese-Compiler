@@ -42,3 +42,12 @@ Debian/Ubuntu 安装：
 在 GitHub Actions 的 `跨平台安装包构建` 工作流中，分别构建 Linux、Windows 和两种 Android APK。构建产物以 Actions artifacts 保存 30 天。工作流成功只证明对应构建任务完成；仍需在目标 Linux 发行版、Windows 设备和 Android 设备上完成安装与运行验收。
 
 当前 Android CI 输出为 debug 签名 APK，适合测试安装；正式发布版本需要配置受控的 release 签名密钥，不能把 debug 密钥当作正式发行签名。
+
+当前 Android CI 默认输出 Debug APK。若要生成可用于正式安装/升级的 Release APK，需要在 GitHub 仓库的 Actions Secrets 中配置以下四项（密钥文件不要提交到仓库，也不要发到聊天中）：
+
+- `ANDROID_KEYSTORE_BASE64`：Release keystore 文件的 Base64 内容。
+- `ANDROID_KEYSTORE_PASSWORD`：keystore 密码。
+- `ANDROID_KEY_ALIAS`：签名 key alias。
+- `ANDROID_KEY_PASSWORD`：签名 key 密码。
+
+四项齐全时，工作流会额外构建并验证两个 Release APK，保存为 `zhong-android-release-apks` 工件；未配置时只生成 Debug 工件。后续升级必须继续使用同一 keystore 和 alias，否则 Android 会拒绝覆盖安装。
