@@ -2,6 +2,7 @@ package org.chinesecompiler.app
 
 import android.app.Activity
 import android.content.res.Configuration
+import android.content.Intent
 import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Color
@@ -110,6 +111,8 @@ class MainActivity : Activity() {
     private lateinit var lookupQueryInput: EditText
     private lateinit var lookupResultsView: TextView
     private lateinit var python: Python
+    private lateinit var compilerDataDirectory: File
+    private val semanticProfileRequestCode = 4107
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val controlFlowSample = """变量 计数 = 0
@@ -140,6 +143,7 @@ class MainActivity : Activity() {
 
     private fun prepareRuntime() {
         val dataDirectory = File(filesDir, "compiler-data")
+        compilerDataDirectory = dataDirectory
         val marker = File(dataDirectory, ".assets-installed")
         if (!marker.isFile || marker.readText() != BuildConfig.VERSION_NAME) {
             dataDirectory.deleteRecursively()
@@ -158,6 +162,12 @@ class MainActivity : Activity() {
         environment.callAttr(
             "__setitem__", "CHINESE_COMPILER_DATA_DIR", dataDirectory.absolutePath
         )
+        val semanticProfiles = File(dataDirectory, "semantics/semantic-profiles.jsonl")
+        if (semanticProfiles.isFile) {
+            environment.callAttr(
+                "__setitem__", "CHINESE_COMPILER_SEMANTIC_PROFILES", semanticProfiles.absolutePath
+            )
+        }
     }
 
     private fun copyAssetTree(assetPath: String, destination: File) {
@@ -384,6 +394,11 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        panel.addView(smallButton("导入汉字资料（JSONL）") {
+            openSemanticProfilePicker()
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         lookupResultsView = TextView(this).apply {
             text = "输入汉字或指令开始查询。"
             textSize = 13f
@@ -400,6 +415,71 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         return panel
+    }
+
+
+    private fun openSemanticProfilePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        startActivityForResult(intent, semanticProfileRequestCode)
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility with the minimum SDK")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != semanticProfileRequestCode || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        statusView.text = "正在导入汉字资料…"
+        worker.execute {
+            val result = runCatching {
+                val semanticsDirectory = File(compilerDataDirectory, "semantics").apply { mkdirs() }
+                val temporary = File(semanticsDirectory, "semantic-profiles.importing")
+                var totalBytes = 0L
+                contentResolver.openInputStream(uri)?.use { input ->
+                    temporary.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= 256L * 1024L * 1024L) { "汉字资料文件超过 256 MB 限制" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: error("无法读取所选文件")
+                var records = 0
+                temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.forEach { line ->
+                        if (line.isBlank()) return@forEach
+                        val item = JSONObject(line)
+                        val character = item.optString("character")
+                        require(character.codePointCount(0, character.length) == 1) {
+                            "第 ${records + 1} 条档案缺少单个汉字标识"
+                        }
+                        records += 1
+                        require(records <= 150000) { "档案条目数量超出限制" }
+                    }
+                }
+                require(records > 0) { "文件中没有有效汉字档案" }
+                val destination = File(semanticsDirectory, "semantic-profiles.jsonl")
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+                val environment = python.getModule("os").get("environ")
+                    ?: error("Python 环境变量接口不可用")
+                environment.callAttr(
+                    "__setitem__", "CHINESE_COMPILER_SEMANTIC_PROFILES", destination.absolutePath
+                )
+                "导入完成：$records 条汉字档案"
+            }.getOrElse { error ->
+                "导入失败：${error.message ?: error.javaClass.simpleName}"
+            }
+            mainHandler.post {
+                statusView.text = result
+                lookupResultsView.text = result
+            }
+        }
     }
 
     private fun performInstructionSearch(rawQuery: String) {
