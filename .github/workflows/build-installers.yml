@@ -97,8 +97,8 @@ jobs:
       - name: 生成 Android APK SHA-256 清单
         shell: bash
         run: |
-          sha256sum app/build/outputs/apk/debug/*.apk termux-launcher/build/outputs/apk/debug/*.apk > SHA256SUMS.txt
-          test -s SHA256SUMS.txt
+          sha256sum android/app/build/outputs/apk/debug/*.apk android/termux-launcher/build/outputs/apk/debug/*.apk > android/SHA256SUMS.txt
+          test -s android/SHA256SUMS.txt
       - name: 保存 Android 安装包
         uses: actions/upload-artifact@v4
         with:
