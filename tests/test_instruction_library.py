@@ -44,7 +44,7 @@ class InstructionLibraryTests(unittest.TestCase):
             "composition": {"dictionary_entries": [{"simplified": "龘", "pinyin": "da2"}]},
         }
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
-            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\n")
             stream.flush()
             with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
                 item = search_instruction("龘")[0]
@@ -65,6 +65,31 @@ class InstructionLibraryTests(unittest.TestCase):
             stream.flush()
             with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
                 self.assertTrue(any(x["word"] == "龘" for x in search_instruction("da2")))
+
+
+    def test_imported_dictionary_word_is_searchable(self):
+        profile = {
+            "character": "龘",
+            "pronunciation": {"options": [{"value": "da2"}]},
+            "lexical_meanings": {"external_glosses": []},
+            "composition": {"dictionary_entries": [{
+                "entry_id": "test-word",
+                "simplified": "龘龙",
+                "traditional": "龘龍",
+                "pinyin": "da2 long2",
+                "definitions": ["虚构测试词条释义"],
+                "source": "CC-CEDICT",
+            }]},
+        }
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".jsonl") as stream:
+            stream.write(json.dumps(profile, ensure_ascii=False) + "\\n")
+            stream.flush()
+            with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": stream.name}):
+                item = search_instruction("龘龙")[0]
+                self.assertEqual(item["kind"], "词典词条")
+                self.assertIn("da2 long2", item["pinyin"])
+                self.assertIn("虚构测试词条释义", item["character_meaning"])
+                self.assertIn("不是编程指令", item["programming_semantics"])
 
     def test_list_contains_core_instructions(self):
         words={x["word"] for x in list_instructions()}
