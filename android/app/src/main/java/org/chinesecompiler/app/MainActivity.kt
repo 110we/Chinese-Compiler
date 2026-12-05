@@ -450,6 +450,7 @@ class MainActivity : Activity() {
                     }
                 } ?: error("无法读取所选文件")
                 var records = 0
+                val seenCharacters = HashSet<String>()
                 temporary.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     lines.forEach { line ->
                         if (line.isBlank()) return@forEach
@@ -465,6 +466,13 @@ class MainActivity : Activity() {
                         val codePoint = character.codePointAt(0)
                         require(Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) {
                             "第 ${records + 1} 条记录不是汉字"
+                        }
+                        require(seenCharacters.add(character)) {
+                            "汉字资料中存在重复字符：$character"
+                        }
+                        val expectedCodePoint = "U+" + codePoint.toString(16).uppercase().padStart(4, '0')
+                        require(item.optString("codepoint") == expectedCodePoint) {
+                            "第 ${records + 1} 条档案的码点与字符不一致"
                         }
                         require(item.optJSONObject("pronunciation") != null &&
                             item.optJSONObject("lexical_meanings") != null &&
