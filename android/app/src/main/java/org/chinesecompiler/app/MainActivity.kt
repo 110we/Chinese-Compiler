@@ -932,6 +932,7 @@ class MainActivity : Activity() {
                             if (created.exists()) {
                                 statusView.text = "文件已存在：${created.name}"
                             } else {
+                                currentProjectFile?.takeIf { it.exists() }?.let { saveProjectDocument() }
                                 created.writeText("", Charsets.UTF_8)
                                 currentProjectFile = created
                                 editorFileTitle.text = "● ${created.name}"
@@ -942,6 +943,7 @@ class MainActivity : Activity() {
                         }.show()
                 } else {
                     val selected = files[which]
+                    currentProjectFile?.takeIf { it.exists() }?.let { saveProjectDocument() }
                     runCatching { selected.readText(Charsets.UTF_8) }
                         .onSuccess { content ->
                             currentProjectFile = selected
