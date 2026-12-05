@@ -153,7 +153,7 @@ class InstructionLibraryTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             profile_path = Path(directory) / "semantic-profiles.jsonl"
-            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\\n", encoding="utf-8")
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False) + "\n", encoding="utf-8")
             with patch.dict(os.environ, {"CHINESE_COMPILER_SEMANTIC_PROFILES": str(profile_path)}):
                 item = search_instruction("龘")[0]
                 self.assertIn("常用字义资料尚未收录", item["character_meaning"])
