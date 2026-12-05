@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)"
@@ -23,14 +23,14 @@ install -m 0755 dist/zhong "$PKG_ROOT/usr/bin/zhong"
 install -m 0644 LICENSE "$PKG_ROOT/usr/share/doc/zhong/copyright"
 cat > "$PKG_ROOT/DEBIAN/control" <<CONTROL
 Package: zhong
-Version: \${VERSION}
+Version: ${VERSION}
 Section: devel
 Priority: optional
-Architecture: \${ARCH}
+Architecture: ${ARCH}
 Depends: libc6
 Maintainer: Chinese Native Compiler Project
 Description: Chinese native programming language compiler and ZHBC virtual machine
 CONTROL
 
-dpkg-deb --build --root-owner-group "$PKG_ROOT" "dist/zhong_\${VERSION}_\${ARCH}.deb"
-tar -czf "dist/zhong-linux-\${VERSION}-$(uname -m).tar.gz" -C dist zhong
+dpkg-deb --build --root-owner-group "$PKG_ROOT" "dist/zhong_${VERSION}_${ARCH}.deb"
+tar -czf "dist/zhong-linux-${VERSION}-$(uname -m).tar.gz" -C dist zhong
