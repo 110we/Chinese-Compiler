@@ -486,8 +486,29 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API; retained for compatibility with the minimum SDK")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != semanticProfileRequestCode || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == openDocumentRequestCode || requestCode == saveDocumentRequestCode) {
+            try {
+                if (requestCode == openDocumentRequestCode) {
+                    val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("无法读取所选文件")
+                    openedDocumentUri = uri
+                    sourceEditor.setText(content)
+                    statusView.text = "已打开文件：${uri.lastPathSegment ?: "main.zhong"}"
+                } else {
+                    contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(sourceEditor.text.toString())
+                    } ?: throw IllegalStateException("无法写入所选文件")
+                    openedDocumentUri = uri
+                    statusView.text = "已保存：${uri.lastPathSegment ?: "main.zhong"}"
+                }
+            } catch (error: Exception) {
+                statusView.text = "文件操作失败：${error.message ?: error.javaClass.simpleName}"
+            }
+            return
+        }
+        if (requestCode != semanticProfileRequestCode) return
         statusView.text = "正在导入汉字资料…"
         worker.execute {
             val result = runCatching {
@@ -730,33 +751,6 @@ class MainActivity : Activity() {
             putExtra(Intent.EXTRA_TITLE, "main.zhong")
         }
         startActivityForResult(intent, saveDocumentRequestCode)
-    }
-
-    @Deprecated("使用系统文档选择器回调")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
-        try {
-            when (requestCode) {
-                openDocumentRequestCode -> {
-                    val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: throw IllegalStateException("无法读取所选文件")
-                    openedDocumentUri = uri
-                    sourceEditor.setText(content)
-                    statusView.text = "已打开文件：${uri.lastPathSegment ?: "main.zhong"}"
-                }
-                saveDocumentRequestCode -> {
-                    contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
-                        it.write(sourceEditor.text.toString())
-                    } ?: throw IllegalStateException("无法写入所选文件")
-                    openedDocumentUri = uri
-                    statusView.text = "已保存：${uri.lastPathSegment ?: "main.zhong"}"
-                }
-            }
-        } catch (error: Exception) {
-            statusView.text = "文件操作失败：${error.message ?: error.javaClass.simpleName}"
-        }
     }
 
     private fun executeProgram() {
