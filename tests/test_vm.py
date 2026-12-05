@@ -10,6 +10,23 @@ from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_fil
 
 
 class VirtualMachineTests(unittest.TestCase):
+    def test_natural_chinese_source_runs_through_zhbc_vm(self):
+        source = (
+            "整数 计数 为 0\\n"
+            "如果 计数 等于 0 {\\n"
+            "打印(\\\"开始\\\")\\n"
+            "} 否则 {\\n"
+            "打印(\\\"错误\\\")\\n"
+            "}\\n"
+            "当 计数 小于 2 {\\n"
+            "打印(计数)\\n"
+            "计数 加 1\\n"
+            "}\\n"
+        )
+        output = io.StringIO()
+        run_source(source, output)
+        self.assertEqual(output.getvalue(), "开始\\n0\\n1\\n")
+
     def test_logical_operators_short_circuit(self):
         source = (
             '函数 副作用() {\n'
