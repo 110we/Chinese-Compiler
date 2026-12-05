@@ -273,14 +273,17 @@ class MainActivity : Activity() {
         editorHeader.addView(label("ZHONG", 9f, Color.rgb(115, 155, 205)))
         editorColumn.addView(editorHeader)
 
+        val editorPreferences = getSharedPreferences("zhong-editor", MODE_PRIVATE)
+        val restoredDraft = editorPreferences.getString("draft", controlFlowSample) ?: controlFlowSample
         sourceEditor = CodeEditor(this).apply {
-            setText(controlFlowSample)
+            setText(restoredDraft)
             hint = "在这里编写中文程序…"
         }
         sourceEditor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                statusView.text = "● 编辑中    ${s?.lines()?.size ?: 1} 行    ${s?.length ?: 0} 字符"
+                editorPreferences.edit().putString("draft", s?.toString().orEmpty()).apply()
+                statusView.text = "● 自动保存    ${s?.lines()?.size ?: 1} 行    ${s?.length ?: 0} 字符"
                 applySyntaxHighlighting()
             }
             override fun afterTextChanged(s: Editable?) = Unit
