@@ -23,6 +23,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.TextView
 import com.chaquo.python.Python
@@ -45,6 +46,11 @@ private class CodeEditor(activity: Activity) : EditText(activity) {
     private val currentLinePaint = Paint().apply {
         color = Color.argb(35, 120, 160, 220)
     }
+    private val errorLinePaint = Paint().apply {
+        color = Color.argb(55, 220, 70, 70)
+    }
+    var errorLine: Int? = null
+        set(value) { field = value; invalidate() }
     private val dividerPaint = Paint().apply {
         color = Color.rgb(65, 72, 84)
         strokeWidth = resources.displayMetrics.density
@@ -81,6 +87,12 @@ private class CodeEditor(activity: Activity) : EditText(activity) {
             gutterWidth.toFloat(), currentTop.toFloat(),
             width.toFloat(), currentBottom.toFloat(), currentLinePaint
         )
+        errorLine?.let { number ->
+            val target = number - 1
+            if (target in 0 until layout.lineCount) {
+                canvas.drawRect(gutterWidth.toFloat(), layout.getLineTop(target).toFloat(), width.toFloat(), layout.getLineBottom(target).toFloat(), errorLinePaint)
+            }
+        }
         canvas.drawRect(
             0f, scrollY.toFloat(), gutterWidth.toFloat(),
             (scrollY + height).toFloat(), gutterBackgroundPaint
@@ -116,6 +128,10 @@ class MainActivity : Activity() {
     private val editHistory = mutableListOf<String>()
     private var historyIndex = -1
     private var restoringHistory = false
+    private var editorAssistInProgress = false
+    private var currentProjectFile: File? = null
+    private lateinit var outputScrollView: ScrollView
+    private var terminalExpanded = true
     private val openDocumentRequestCode = 4201
     private val saveDocumentRequestCode = 4202
     private val semanticProfileRequestCode = 4107
@@ -225,15 +241,21 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
         })
         brand.addView(label("ZHONG  /  WORKSPACE", 9f, Color.rgb(125, 145, 170)))
-        topBar.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        topBar.addView(smallButton("打开") { openSourceDocument() })
-        topBar.addView(smallButton("保存") { saveSourceDocument() })
+        topBar.addView(brand, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT))
+        topBar.addView(smallButton("项目") { showProjectFilesDialog() })
+        topBar.addView(smallButton("保存") { saveProjectDocument() })
+        topBar.addView(smallButton("导入") { openSourceDocument() })
+        topBar.addView(smallButton("导出") { exportSourceDocument() })
+        topBar.addView(smallButton("设置") { showEditorSettings() })
         topBar.addView(smallButton("撤销") { moveHistory(-1) })
         topBar.addView(smallButton("重做") { moveHistory(1) })
         topBar.addView(smallButton("查找") { showFindReplaceDialog() })
         topBar.addView(smallButton("查询库") { toggleInstructionSidebar() })
         topBar.addView(smallButton("示例") { sourceEditor.setText(controlFlowSample) })
-        root.addView(topBar)
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(topBar)
+        })
 
         statusView = label("● 就绪    UTF-8    中文语法", 10f, Color.rgb(135, 155, 180)).apply {
             setPadding(dp(7), dp(8), dp(7), dp(8))
@@ -258,6 +280,8 @@ class MainActivity : Activity() {
             navigation.addView(item, LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.WRAP_CONTENT))
             item.setOnClickListener {
                 if (caption == "查询") toggleInstructionSidebar()
+                else if (caption == "文件") showProjectFilesDialog()
+                else if (caption == "设置") showEditorSettings()
                 else if (caption == "工作区") {
                     sourceEditor.visibility = View.VISIBLE
                     lookupPanel.visibility = View.GONE
@@ -278,23 +302,57 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(5), dp(4), dp(5), dp(8))
         }
-        editorHeader.addView(label("●  main.zhong", 12f, Color.rgb(225, 232, 242)).apply {
+        editorHeader.addView(label("●  ${currentProjectFile?.name ?: "main.zhong"}", 12f, Color.rgb(225, 232, 242)).apply {
             typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         editorHeader.addView(label("ZHONG", 9f, Color.rgb(115, 155, 205)))
         editorColumn.addView(editorHeader)
 
         val editorPreferences = getSharedPreferences("zhong-editor", MODE_PRIVATE)
-        val restoredDraft = editorPreferences.getString("draft", controlFlowSample) ?: controlFlowSample
+        val projectDirectory = projectFilesDirectory()
+        val requestedFile = editorPreferences.getString("active_file", "main.zhong") ?: "main.zhong"
+        val initialFile = File(projectDirectory, requestedFile).canonicalFile
+        require(initialFile.parentFile == projectDirectory.canonicalFile) { "项目文件路径无效" }
+        if (!initialFile.exists()) initialFile.writeText(editorPreferences.getString("draft", controlFlowSample) ?: controlFlowSample, Charsets.UTF_8)
+        currentProjectFile = initialFile
+        (editorHeader.getChildAt(0) as? TextView)?.text = "● ${initialFile.name}"
+        val restoredDraft = editorPreferences.getString("draft", initialFile.readText(Charsets.UTF_8)) ?: controlFlowSample
         sourceEditor = CodeEditor(this).apply {
             setText(restoredDraft)
+            textSize = editorPreferences.getInt("font_size", 15).toFloat()
             hint = "在这里编写中文程序…"
         }
+        editHistory.clear()
         editHistory.add(restoredDraft)
         historyIndex = 0
         sourceEditor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (!editorAssistInProgress && before == 0 && count == 1 && s != null) {
+                    val typed = s.getOrNull(start)
+                    val closing = when (typed) { '(' -> ')'; '[' -> ']'; '{' -> '}'; else -> null }
+                    if (closing != null) {
+                        editorAssistInProgress = true
+                        sourceEditor.text.insert(start + 1, closing.toString())
+                        sourceEditor.setSelection(start + 1)
+                        editorAssistInProgress = false
+                    } else if (typed == '\n') {
+                        val textBefore = s.toString()
+                        val lineStart = textBefore.lastIndexOf('\n', (start - 1).coerceAtLeast(0)) + 1
+                        val prefix = textBefore.substring(lineStart, start)
+                        val indent = prefix.takeWhile { it == ' ' || it == '\t' }
+                        val opensBlock = prefix.trimEnd().endsWith("{")
+                        val closingBraceFollows = opensBlock && s.getOrNull(start + 1) == '}'
+                        val extra = if (opensBlock) "    " else ""
+                        if (indent.isNotEmpty() || extra.isNotEmpty()) {
+                            val insertion = if (closingBraceFollows) indent + extra + "\n" + indent else indent + extra
+                            editorAssistInProgress = true
+                            sourceEditor.text.insert(start + 1, insertion)
+                            sourceEditor.setSelection(start + 1 + indent.length + extra.length)
+                            editorAssistInProgress = false
+                        }
+                    }
+                }
                 val current = s?.toString().orEmpty()
                 editorPreferences.edit().putString("draft", current).apply()
                 if (!restoringHistory && (editHistory.isEmpty() || editHistory.getOrNull(historyIndex) != current)) {
@@ -341,6 +399,11 @@ class MainActivity : Activity() {
         terminalHeader.addView(label("终端 / 运行输出", 12f, Color.rgb(220, 228, 238)).apply {
             typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        terminalHeader.addView(smallButton("折叠") {
+            terminalExpanded = !terminalExpanded
+            outputScrollView.visibility = if (terminalExpanded) View.VISIBLE else View.GONE
+            statusView.text = if (terminalExpanded) "终端已展开" else "终端已折叠"
+        })
         terminalHeader.addView(smallButton("清空") { outputView.text = "运行结果将显示在这里。" })
         root.addView(terminalHeader)
 
@@ -353,11 +416,11 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(9), dp(12), dp(9))
             setBackgroundColor(Color.rgb(20, 24, 31))
         }
-        val outputScroll = ScrollView(this).apply {
+        outputScrollView = ScrollView(this).apply {
             isFillViewport = true
             addView(outputView)
         }
-        root.addView(outputScroll, LinearLayout.LayoutParams(
+        root.addView(outputScrollView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.34f
         ))
         setContentView(root)
@@ -824,6 +887,105 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun projectFilesDirectory(): File =
+        File(filesDir, "projects/default").apply { mkdirs() }
+
+    private fun saveProjectDocument() {
+        val target = currentProjectFile ?: File(projectFilesDirectory(), "main.zhong")
+        try {
+            target.writeText(sourceEditor.text.toString(), Charsets.UTF_8)
+            currentProjectFile = target
+            getSharedPreferences("zhong-editor", MODE_PRIVATE).edit()
+                .putString("draft", sourceEditor.text.toString())
+                .putString("active_file", target.name).apply()
+            statusView.text = "已保存项目文件：${target.name}"
+        } catch (error: Exception) {
+            statusView.text = "保存失败：${error.message ?: error.javaClass.simpleName}"
+        }
+    }
+
+    private fun showProjectFilesDialog() {
+        val directory = projectFilesDirectory()
+        val files = directory.listFiles()?.filter { it.isFile && it.extension == "zhong" }?.sortedBy { it.name }.orEmpty()
+        val labels = files.map { if (it == currentProjectFile) "● ${it.name}" else it.name }.toMutableList()
+        labels.add("＋ 新建源文件")
+        AlertDialog.Builder(this)
+            .setTitle("项目文件 · default")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == files.size) {
+                    val input = EditText(this).apply {
+                        hint = "文件名（无需扩展名）"
+                        setSingleLine(true)
+                        setText("新文件")
+                    }
+                    AlertDialog.Builder(this).setTitle("新建中文源文件").setView(input)
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("创建") { _, _ ->
+                            val name = input.text.toString().trim()
+                            if (!name.matches(Regex("[\\p{L}\\p{N}_-]{1,48}"))) {
+                                statusView.text = "文件名无效：仅允许字母、汉字、数字、下划线和连字符"
+                                return@setPositiveButton
+                            }
+                            val created = File(directory, "${name}.zhong")
+                            if (created.exists()) {
+                                statusView.text = "文件已存在：${created.name}"
+                            } else {
+                                created.writeText("", Charsets.UTF_8)
+                                currentProjectFile = created
+                                (editorHeader.getChildAt(0) as? TextView)?.text = "● ${created.name}"
+                                getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().putString("active_file", created.name).apply()
+                                sourceEditor.setText("")
+                                statusView.text = "已创建：${created.name}"
+                            }
+                        }.show()
+                } else {
+                    val selected = files[which]
+                    runCatching { selected.readText(Charsets.UTF_8) }
+                        .onSuccess { content ->
+                            currentProjectFile = selected
+                            (editorHeader.getChildAt(0) as? TextView)?.text = "● ${selected.name}"
+                            getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().putString("active_file", selected.name).putString("draft", content).apply()
+                            sourceEditor.setText(content)
+                            statusView.text = "已打开项目文件：${selected.name}"
+                        }
+                        .onFailure { statusView.text = "打开失败：${it.message}" }
+                }
+            }
+            .setNeutralButton("删除当前文件") { _, _ ->
+                val selected = currentProjectFile
+                if (selected != null && selected.exists()) {
+                    if (selected.delete()) {
+                        currentProjectFile = null
+                        (editorHeader.getChildAt(0) as? TextView)?.text = "● main.zhong"
+                        getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().remove("active_file").apply()
+                        sourceEditor.setText("")
+                        statusView.text = "当前文件已删除"
+                    } else statusView.text = "删除失败"
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun showEditorSettings() {
+        val prefs = getSharedPreferences("zhong-editor", MODE_PRIVATE)
+        val choices = arrayOf("编辑器字号：14", "编辑器字号：15（默认）", "编辑器字号：16", "编辑器字号：18")
+        val current = prefs.getInt("font_size", 15)
+        val selectedIndex = listOf(14, 15, 16, 18).indexOf(current)
+        val selected = if (selectedIndex < 0) 1 else selectedIndex
+        AlertDialog.Builder(this)
+            .setTitle("工作台设置")
+            .setSingleChoiceItems(choices, selected) { dialog, which ->
+                val size = listOf(14, 15, 16, 18)[which]
+                prefs.edit().putInt("font_size", size).apply()
+                sourceEditor.textSize = size.toFloat()
+                dialog.dismiss()
+                statusView.text = "编辑器字号已调整为 ${size}"
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun openSourceDocument() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -832,7 +994,7 @@ class MainActivity : Activity() {
         startActivityForResult(intent, openDocumentRequestCode)
     }
 
-    private fun saveSourceDocument() {
+    private fun exportSourceDocument() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/plain"
@@ -874,6 +1036,18 @@ class MainActivity : Activity() {
             }
             mainHandler.post {
                 outputView.text = resultText.ifBlank { "执行完成（无输出）。" }
+                val errorLine = Regex("(?:第\\s*(\\d+)\\s*行|line\\s+(\\d+))", RegexOption.IGNORE_CASE)
+                    .find(resultText)?.let { match -> (match.groupValues[1].ifBlank { match.groupValues[2] }).toIntOrNull() }
+                sourceEditor.errorLine = errorLine
+                if (errorLine != null) {
+                    val lines = sourceEditor.text.toString().split("\n")
+                    if (errorLine in 1..lines.size) {
+                        var offset = 0
+                        repeat(errorLine - 1) { offset += lines[it].length + 1 }
+                        sourceEditor.requestFocus()
+                        sourceEditor.setSelection(offset, (offset + lines[errorLine - 1].length).coerceAtMost(sourceEditor.text.length))
+                    }
+                }
                 statusView.text = if (resultText.startsWith("编译/运行错误") || resultText.startsWith("执行失败")) {
                     "执行失败  ·  请检查错误信息"
                 } else {
@@ -883,6 +1057,11 @@ class MainActivity : Activity() {
                 bytecodeButton.isEnabled = true
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        buildInterface()
     }
 
     override fun onDestroy() {
