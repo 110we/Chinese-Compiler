@@ -35,6 +35,21 @@ jobs:
       - name: 构建独立编译器与 Termux 助手 APK
         working-directory: android
         run: gradle --no-daemon --no-parallel :app:assembleDebug :termux-launcher:assembleDebug
+      - name: 校验 APK 包名、签名与文件完整性
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          TERMUX_APK="android/termux-launcher/build/outputs/apk/debug/termux-launcher-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -s "$APP_APK"
+          test -s "$TERMUX_APK"
+          "$AAPT" dump badging "$APP_APK" | grep -F "package: name='org.chinesecompiler.app.debug'"
+          "$AAPT" dump badging "$TERMUX_APK" | grep -F "package: name='org.chinesecompiler.termux.debug'"
+          "$APKSIGNER" verify "$APP_APK"
+          "$APKSIGNER" verify "$TERMUX_APK"
+          sha256sum "$APP_APK" "$TERMUX_APK"
       - name: 保存 Debug APK（仅验证，不发布）
         uses: actions/upload-artifact@v4
         with:
