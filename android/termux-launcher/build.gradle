@@ -3,7 +3,24 @@ plugins {
     id "org.jetbrains.kotlin.android"
 }
 
+def releaseSigningConfigured = [
+    System.getenv("ANDROID_KEYSTORE_PATH"),
+    System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+    System.getenv("ANDROID_KEY_ALIAS"),
+    System.getenv("ANDROID_KEY_PASSWORD")
+].every { value -> value != null && !value.trim().isEmpty() }
+
 android {
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            release {
+                storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     namespace "org.chinesecompiler.termux"
     compileSdk 35
 
@@ -21,6 +38,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
