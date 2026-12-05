@@ -2,7 +2,7 @@
 AppId={{E3C21A11-8A3E-4C67-9C8B-4B68F1B0D201}
 AppName=中文原生编译器
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 AppVersion={#AppVersion}
 AppPublisher=Chinese Native Compiler Project
