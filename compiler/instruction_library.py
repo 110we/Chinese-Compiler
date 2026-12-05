@@ -2,6 +2,102 @@
 from __future__ import annotations
 import json
 import unicodedata
+
+import os
+from pathlib import Path
+
+_PROFILE_CACHE: dict[str, dict] = {}
+
+def _profile_candidates() -> list[Path]:
+    configured = os.environ.get("CHINESE_COMPILER_SEMANTIC_PROFILES")
+    candidates = [Path(configured).expanduser()] if configured else []
+    candidates.extend([
+        Path.cwd() / "build" / "hanzi-library" / "semantic-profiles.jsonl",
+        Path.cwd() / "build" / "semantic-profiles.jsonl",
+        resolve_data_file("semantics/semantic-profiles.jsonl"),
+    ])
+    unique = []
+    seen = set()
+    for path in candidates:
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            unique.append(path)
+    return unique
+
+def _load_profile_index() -> dict[str, dict]:
+    """读取语义档案 JSONL；词典/读音只作为语言资料，不提升为编程语义。"""
+    for path in _profile_candidates():
+        try:
+            stat = path.stat()
+            cache_key = f"{path.resolve()}:{stat.st_mtime_ns}:{stat.st_size}"
+            if cache_key in _PROFILE_CACHE:
+                return _PROFILE_CACHE[cache_key]
+            profiles = {}
+            with path.open("r", encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    character = record.get("character")
+                    if isinstance(character, str) and len(character) == 1:
+                        profiles[character] = record
+            _PROFILE_CACHE.clear()
+            _PROFILE_CACHE[cache_key] = profiles
+            return profiles
+        except OSError:
+            continue
+    return {}
+
+def _profile_readings(profile: dict) -> list[str]:
+    values = []
+    pronunciation = profile.get("pronunciation", {})
+    for item in pronunciation.get("options", []):
+        if isinstance(item, dict):
+            value = item.get("pinyin") or item.get("value")
+        else:
+            value = str(item)
+        if value and value not in values:
+            values.append(value)
+    return values
+
+def _profile_meanings(profile: dict) -> list[str]:
+    meanings = []
+    lexical = profile.get("lexical_meanings", {})
+    for item in lexical.get("dictionary_glosses", []):
+        meanings.extend(str(value) for value in item.get("definitions", []) if value)
+    for item in lexical.get("external_glosses", []):
+        value = item.get("value") if isinstance(item, dict) else item
+        if value:
+            meanings.append(str(value))
+    for item in lexical.get("options", []):
+        value = item.get("meaning") if isinstance(item, dict) else None
+        if value:
+            meanings.append(str(value))
+    return list(dict.fromkeys(meanings))
+
+def _merge_profile_learning(learning: dict, profiles: dict[str, dict]) -> dict:
+    merged = {"characters": dict(learning.get("characters", {}))}
+    for character, profile in profiles.items():
+        current = dict(merged["characters"].get(character, {}))
+        readings = _profile_readings(profile)
+        meanings = _profile_meanings(profile)
+        if readings:
+            current["pinyin"] = list(dict.fromkeys(list(current.get("pinyin", [])) + readings))
+        if meanings:
+            current["meaning"] = "；".join(dict.fromkeys(
+                ([current["meaning"]] if current.get("meaning") else []) + meanings
+            ))
+        if current:
+            current["sources"] = {
+                "pronunciation": profile.get("pronunciation", {}).get("source"),
+                "lexical_meanings": profile.get("lexical_meanings", {}).get("external_glosses", []),
+            }
+            merged["characters"][character] = current
+    return merged
 from .chinese_compiler import load_registry
 from .paths import resolve_data_file
 from .zhss import load_zhss_registry
@@ -40,9 +136,10 @@ def _entry(word: str, definition: dict, kind: str, learning: dict) -> dict:
     prog_meaning=meaning or friendly.get(token,"用于表达式计算。")
     return {"word":word,"kind":kind,"pinyin":_word_pinyin(word,learning),"character_breakdown":parts,"character_meaning":char_meaning,"token":token or "运算符","meaning":prog_meaning,"programming_language":"中文原生编程语言（ZHONG）","programming_semantics":token or "运算符","programming_meaning":prog_meaning,"how_to_write":_syntax_for(word,token),"child_explanation":friendly.get(token,prog_meaning),"example":examples.get(word,""),"difficulty":"入门" if token in {"SHOW","VAR","TRUE","FALSE"} else "基础","status":definition.get("status","active"),"source":definition.get("source","内置语义注册表"),"readings":[]}
 
-def _single_character_entry(character: str, definition: dict | None = None, learning: dict | None = None, zhss: dict | None = None) -> dict:
+def _single_character_entry(character: str, definition: dict | None = None, learning: dict | None = None, zhss: dict | None = None, profile: dict | None = None) -> dict:
     definition=definition or {}; learning=learning or {"characters":{}}; zhss=zhss or {}
     info=learning.get("characters",{}).get(character,{})
+    profile=profile or {}
     pinyin=info.get("pinyin",[]) or [x.get("pinyin","") for x in definition.get("reading_options",[])]
     options=zhss.get(character,[])
     programming=[{"semantic_id":x.get("semantic_id"),"category":x.get("category"),"label":x.get("label_zh"),"meaning":x.get("definition"),"status":x.get("status"),"selection_policy":x.get("selection_policy"),"token":x.get("codegen",{}).get("opcode") if isinstance(x.get("codegen"),dict) else None} for x in options]
@@ -50,12 +147,12 @@ def _single_character_entry(character: str, definition: dict | None = None, lear
     status="active" if active else ("候选/草稿，尚不可作为已启用指令" if programming else "未登记")
     prog_meaning="；".join(x["meaning"] for x in (active or programming)) if programming else "这个字目前没有登记项目编程语义。"
     lexical=info.get("meaning","常用字义资料尚未收录；字符编码名称不能替代汉字词典释义。")
-    return {"word":character,"kind":"单字","pinyin":"、".join(pinyin) if pinyin else "拼音资料待补充","character_meaning":lexical,"meaning":lexical,"programming_language":"中文原生编程语言（ZHONG）","programming_semantics":status,"programming_meaning":prog_meaning,"programming_options":programming,"how_to_write":"单字本身目前不能直接作为指令使用。只有项目语义状态为 active 且解析器已支持时，才能按对应语法编写。","child_explanation":"汉字的普通含义与编程语言定义是两回事；项目语义只有经过审核并接入编译器后才可执行。","readings":pinyin,"example":"","difficulty":"字库资料","status":definition.get("status","未登记"),"source":"汉字学习资料 + ZHSS 项目语义注册表","codepoint":f"U+{ord(character):04X}","unicode_name":unicodedata.name(character,"Unicode 名称暂未收录")}
+    return {"word":character,"kind":"单字","pinyin":"、".join(pinyin) if pinyin else "拼音资料待补充","character_meaning":lexical,"meaning":lexical,"programming_language":"中文原生编程语言（ZHONG）","programming_semantics":status,"programming_meaning":prog_meaning,"programming_options":programming,"how_to_write":"单字本身目前不能直接作为指令使用。只有项目语义状态为 active 且解析器已支持时，才能按对应语法编写。","child_explanation":"汉字的普通含义与编程语言定义是两回事；项目语义只有经过审核并接入编译器后才可执行。","readings":pinyin,"example":"","difficulty":"字库资料","status":definition.get("status","未登记"),"source":"汉字学习资料 + 导入语义档案 + ZHSS 项目语义注册表", "dictionary_sources":profile.get("lexical_meanings",{}).get("external_glosses",[]), "dictionary_entries":profile.get("composition",{}).get("dictionary_entries",[]),"codepoint":f"U+{ord(character):04X}","unicode_name":unicodedata.name(character,"Unicode 名称暂未收录")}
 
 def search_instruction(query: str) -> list[dict]:
     query=query.strip()
     if not query: return []
-    normalized=_normalize_pinyin(query); registry=load_registry(); learning=_load_learning_data(); zhss=_zhss_by_character()
+    normalized=_normalize_pinyin(query); registry=load_registry(); profiles=_load_profile_index(); learning=_merge_profile_learning(_load_learning_data(),profiles); zhss=_zhss_by_character()
     results=[]; seen=set()
     def add(item):
         key=(item["word"],item["kind"])
@@ -69,14 +166,14 @@ def search_instruction(query: str) -> list[dict]:
         if query==word or query in str(item["meaning"]): add(item)
     single=registry.get("single_characters",{})
     for char in sorted(set(single)|set(zhss)|set(learning.get("characters",{}))):
-        item=_single_character_entry(char,single.get(char),learning,zhss)
+        item=_single_character_entry(char,single.get(char),learning,zhss,profiles.get(char))
         if query==char or char in query or (normalized and normalized in _normalize_pinyin(item["pinyin"])): add(item)
     if len(query)==1 and (0x3400<=ord(query)<=0x4DBF or 0x4E00<=ord(query)<=0x9FFF or 0xF900<=ord(query)<=0xFAFF or 0x20000<=ord(query)<=0x2FA1F) and not any(x["word"]==query for x in results):
-        add(_single_character_entry(query,learning=learning,zhss=zhss))
+        add(_single_character_entry(query,learning=learning,zhss=zhss,profile=profiles.get(query)))
     return results
 
 def list_instructions() -> list[dict]:
-    learning=_load_learning_data(); registry=load_registry()
+    profiles=_load_profile_index(); learning=_merge_profile_learning(_load_learning_data(),profiles); registry=load_registry()
     return [_entry(w,d,"关键字/指令",learning) for w,d in registry.get("keywords",{}).items()]+[_entry(w,d,"运算符",learning) for w,d in registry.get("operators",{}).items()]
 
 def search_instruction_json(query: str) -> str:
