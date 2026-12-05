@@ -444,7 +444,7 @@ class MainActivity : Activity() {
                             val count = input.read(buffer)
                             if (count < 0) break
                             totalBytes += count
-                            require(totalBytes <= 256L * 1024L * 1024L) { "汉字资料文件超过 256 MB 限制" }
+                            require(totalBytes <= 512L * 1024L * 1024L) { "汉字资料文件超过 512 MB 限制" }
                             output.write(buffer, 0, count)
                         }
                     }
