@@ -534,27 +534,27 @@ class CompilerTests(unittest.TestCase):
 
     def test_natural_comparison_words_inside_string_literals_are_not_operators(self):
         source = (
-            '如果 "文本 小于 阈值" 等于 "文本 小于 阈值" {\\n'
-            '    打印 "加 减 小于 等于 # 仍然是字符串"\\n'
-            '}\\n'
+            '如果 "文本 小于 阈值" 等于 "文本 小于 阈值" {\n'
+            '    打印 "加 减 小于 等于 # 仍然是字符串"\n'
+            '}\n'
         )
         self.assertEqual(
             self.run_compiled(source),
-            "加 减 小于 等于 # 仍然是字符串\\n",
+            "加 减 小于 等于 # 仍然是字符串\n",
         )
 
     def test_inline_comments_are_preserved_during_natural_syntax_normalization(self):
         source = (
-            '变量 计数 为 1\\n'
-            '计数 加 1 # 加 小于 等于 都是注释\\n'
-            '打印 计数 # 不应改写注释\\n'
+            '变量 计数 为 1\n'
+            '计数 加 1 # 加 小于 等于 都是注释\n'
+            '打印 计数 # 不应改写注释\n'
         )
-        self.assertEqual(self.run_compiled(source), "2\\n")
+        self.assertEqual(self.run_compiled(source), "2\n")
 
     def test_hash_inside_string_does_not_start_an_inline_comment(self):
         self.assertEqual(
-            self.run_compiled('打印 "文本 # 加 小于"\\n'),
-            "文本 # 加 小于\\n",
+            self.run_compiled('打印 "文本 # 加 小于"\n'),
+            "文本 # 加 小于\n",
         )
 
 
