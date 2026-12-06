@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chinese-compiler"
+version = "0.2.0"
+description = "中文原生编程语言编译器（Python）"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+
+[project.scripts]
+zhongc = "compiler.chinese_compiler:main"
+
+[tool.setuptools.packages.find]
+include = ["compiler*"]

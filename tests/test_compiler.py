@@ -43,6 +43,16 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显(1)")
 
+    def test_float_number_and_invalid_multiple_dots(self):
+        py_code = compiler.compile_source('变量 值 = 3.14\n显示(值)')
+        self.assertIn("3.14", py_code)
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source("变量 错 = 1.2.3")
+
+    def test_unterminated_string_raises(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source('显示("未闭合)')
+
 
 if __name__ == "__main__":
     unittest.main()

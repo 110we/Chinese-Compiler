@@ -31,6 +31,20 @@ python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o build/hanz
 显示("你好，" + 名称)
 ```
 
+## 测试与安装
+
+```bash
+# 运行单元测试
+python -m unittest discover -s tests -v
+
+# 可选：以可编辑模式安装 CLI（提供 zhongc 命令）
+pip install -e .
+```
+
+## 许可证
+
+本项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。
+
 ## 署名
 
 - 项目发起人：王林

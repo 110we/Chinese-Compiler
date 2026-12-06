@@ -109,7 +109,12 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
             continue
         if ch.isdigit():
             start, start_col = i, col
+            has_dot = False
             while i < len(source) and (source[i].isdigit() or source[i] == "."):
+                if source[i] == ".":
+                    if has_dot:
+                        raise CompileError(f"{line}:{col}: 数字字面量包含多个小数点")
+                    has_dot = True
                 i += 1
                 col += 1
             tokens.append(Token("NUMBER", source[start:i], line, start_col))
