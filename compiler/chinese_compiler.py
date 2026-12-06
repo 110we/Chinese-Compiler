@@ -213,6 +213,34 @@ def normalize_natural_syntax(source: str) -> str:
                 indent, name, expression = declaration.groups()
                 body = f"{indent}变量 {name} = {expression}"
 
+        # 分离行内注释，并屏蔽字符串字面量，避免把字符串中的自然词误认成运算符。
+        comment = ""
+        quote = None
+        escaped = False
+        for position, char in enumerate(body):
+            if quote is not None:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+            elif char in {"'", '"'}:
+                quote = char
+            elif char == "#":
+                comment = body[position:]
+                body = body[:position]
+                break
+
+        protected_strings: dict[str, str] = {}
+
+        def mask_string(match: re.Match[str]) -> str:
+            placeholder = f"__ZHONG_STRING_{len(protected_strings)}__"
+            protected_strings[placeholder] = match.group(0)
+            return placeholder
+
+        body = re.sub(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*\"""", mask_string, body)
+
         condition = re.fullmatch(
             r"(\s*)(如果|当)\s+(.+?)\s+(不等于|小于等于|大于等于|等于|小于|大于)\s+(.+?)\s*\{\s*",
             body,
@@ -234,12 +262,16 @@ def normalize_natural_syntax(source: str) -> str:
             symbol = "+" if operator == "加" else "-"
             body = f"{indent}{name} = {name} {symbol} {expression}"
 
+        for placeholder, literal in protected_strings.items():
+            body = body.replace(placeholder, literal)
+
         output_statement = re.fullmatch(r"(\s*)(打印|显示)\s+(.+?)\s*", body)
         if output_statement:
             indent, keyword_text, expression = output_statement.groups()
             if not expression.startswith("("):
                 body = f"{indent}{keyword_text}({expression})"
 
+        body += comment
         output.append(body + ending)
     return "".join(output)
 
