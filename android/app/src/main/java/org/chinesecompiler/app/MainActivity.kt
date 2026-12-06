@@ -892,17 +892,19 @@ class MainActivity : Activity() {
     private fun projectFilesDirectory(): File =
         File(filesDir, "projects/default").apply { mkdirs() }
 
-    private fun saveProjectDocument() {
+    private fun saveProjectDocument(): Boolean {
         val target = currentProjectFile ?: File(projectFilesDirectory(), "main.zhong")
-        try {
+        return try {
             target.writeText(sourceEditor.text.toString(), Charsets.UTF_8)
             currentProjectFile = target
             getSharedPreferences("zhong-editor", MODE_PRIVATE).edit()
                 .putString("draft", sourceEditor.text.toString())
                 .putString("active_file", target.name).apply()
             statusView.text = "已保存项目文件：${target.name}"
+            true
         } catch (error: Exception) {
             statusView.text = "保存失败：${error.message ?: error.javaClass.simpleName}"
+            false
         }
     }
 
@@ -932,18 +934,27 @@ class MainActivity : Activity() {
                             if (created.exists()) {
                                 statusView.text = "文件已存在：${created.name}"
                             } else {
-                                currentProjectFile?.takeIf { it.exists() }?.let { saveProjectDocument() }
+                                if (currentProjectFile?.exists() == true && !saveProjectDocument()) {
+                                    statusView.text = "当前文件保存失败，已取消新建"
+                                    return@setPositiveButton
+                                }
                                 created.writeText("", Charsets.UTF_8)
                                 currentProjectFile = created
                                 editorFileTitle.text = "● ${created.name}"
-                                getSharedPreferences("zhong-editor", MODE_PRIVATE).edit().putString("active_file", created.name).apply()
+                                getSharedPreferences("zhong-editor", MODE_PRIVATE).edit()
+                                    .putString("active_file", created.name)
+                                    .putString("draft", "")
+                                    .apply()
                                 sourceEditor.setText("")
                                 statusView.text = "已创建：${created.name}"
                             }
                         }.show()
                 } else {
                     val selected = files[which]
-                    currentProjectFile?.takeIf { it.exists() }?.let { saveProjectDocument() }
+                    if (currentProjectFile?.exists() == true && !saveProjectDocument()) {
+                        statusView.text = "当前文件保存失败，已取消切换"
+                        return@setItems
+                    }
                     runCatching { selected.readText(Charsets.UTF_8) }
                         .onSuccess { content ->
                             currentProjectFile = selected
