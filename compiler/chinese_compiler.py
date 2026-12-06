@@ -64,7 +64,15 @@ def tokenize(source: str, registry: dict | None = None) -> list[Token]:
     keyword_tokens = {word: definition["token"] for word, definition in registry["keywords"].items() if definition.get("status") == "active"}
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
-    punctuation = {"(": "LPAREN", ")": "RPAREN", "=": "EQUAL", "+": "PLUS"}
+    punctuation = {
+        "(": "LPAREN",
+        ")": "RPAREN",
+        "=": "EQUAL",
+        "+": "PLUS",
+        "-": "MINUS",
+        "*": "STAR",
+        "/": "SLASH",
+    }
     while i < len(source):
         ch = source[i]
         if ch in " \t\r":
@@ -193,14 +201,36 @@ class Parser:
         raise CompileError(f"{token.line}:{token.column}: 不认识的语句 {token.value!r}")
 
     def expression(self) -> Node:
-        parts = [self.term()]
-        while self.current().kind == "PLUS":
-            self.take("PLUS")
-            parts.append(self.term())
-        return parts[0] if len(parts) == 1 else Node("add", children=parts)
+        node = self.mul_expr()
+        while self.current().kind in ("PLUS", "MINUS"):
+            op = self.current().value
+            self.pos += 1
+            right = self.mul_expr()
+            node = Node("binop", op, [node, right])
+        return node
 
-    def term(self) -> Node:
+    def mul_expr(self) -> Node:
+        node = self.unary()
+        while self.current().kind in ("STAR", "SLASH"):
+            op = self.current().value
+            self.pos += 1
+            right = self.unary()
+            node = Node("binop", op, [node, right])
+        return node
+
+    def unary(self) -> Node:
+        if self.current().kind == "MINUS":
+            self.take("MINUS")
+            return Node("neg", children=[self.unary()])
+        return self.primary()
+
+    def primary(self) -> Node:
         token = self.current()
+        if token.kind == "LPAREN":
+            self.take("LPAREN")
+            expr = self.expression()
+            self.take("RPAREN")
+            return Node("group", children=[expr])
         if token.kind == "STRING":
             self.pos += 1
             return Node("string", token.value)
@@ -214,7 +244,7 @@ class Parser:
         if token.kind == "IDENT":
             self.pos += 1
             return Node("name", token.value)
-        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字或变量")
+        raise CompileError(f"{token.line}:{token.column}: 此处需要字符串、数字、变量或括号表达式")
 
 
 def py_expr(node: Node) -> str:
@@ -224,6 +254,13 @@ def py_expr(node: Node) -> str:
         return repr(node.value)
     if node.kind == "name":
         return str(node.value)
+    if node.kind == "neg":
+        return f"(-{py_expr((node.children or [])[0])})"
+    if node.kind == "group":
+        return f"({py_expr((node.children or [])[0])})"
+    if node.kind == "binop":
+        left, right = node.children or []
+        return f"{py_expr(left)} {node.value} {py_expr(right)}"
     if node.kind == "add":
         return " + ".join(py_expr(child) for child in (node.children or []))
     raise CompileError(f"无法生成表达式：{node.kind}")

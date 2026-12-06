@@ -53,6 +53,12 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source('显示("未闭合)')
 
+    def test_arithmetic_precedence_and_parentheses(self):
+        py_code = compiler.compile_source("变量 甲 = (2 + 3) * 4 - 10 / 2\n变量 乙 = -甲\n显示(乙)")
+        ns = {}
+        exec(py_code, {"print": lambda v: ns.setdefault("out", v)}, ns)
+        self.assertEqual(ns["out"], -15.0)
+
 
 if __name__ == "__main__":
     unittest.main()
