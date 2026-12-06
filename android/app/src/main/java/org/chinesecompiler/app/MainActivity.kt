@@ -934,7 +934,7 @@ class MainActivity : Activity() {
                             if (created.exists()) {
                                 statusView.text = "文件已存在：${created.name}"
                             } else {
-                                if (currentProjectFile?.exists() == true && !saveProjectDocument()) {
+                                if (currentProjectFile != null && !saveProjectDocument()) {
                                     statusView.text = "当前文件保存失败，已取消新建"
                                     return@setPositiveButton
                                 }
@@ -951,7 +951,7 @@ class MainActivity : Activity() {
                         }.show()
                 } else {
                     val selected = files[which]
-                    if (currentProjectFile?.exists() == true && !saveProjectDocument()) {
+                    if (currentProjectFile != null && !saveProjectDocument()) {
                         statusView.text = "当前文件保存失败，已取消切换"
                         return@setItems
                     }
