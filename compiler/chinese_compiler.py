@@ -239,7 +239,7 @@ def normalize_natural_syntax(source: str) -> str:
             protected_strings[placeholder] = match.group(0)
             return placeholder
 
-        body = re.sub(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*\"""", mask_string, body)
+        body = re.sub(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", mask_string, body)
 
         condition = re.fullmatch(
             r"(\s*)(如果|当)\s+(.+?)\s+(不等于|小于等于|大于等于|等于|小于|大于)\s+(.+?)\s*\{\s*",
