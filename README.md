@@ -51,3 +51,7 @@ pip install -e .
 - AI 协作与技术设计：ChatGPT（OpenAI）
 
 署名仅用于项目说明与贡献记录，不代表 OpenAI 对本项目的官方认证或背书。
+
+## 发行版
+
+- 最新正式发行版：[`v1.0.0`](https://github.com/110we/Chinese-Compiler/releases/tag/v1.0.0)（含完整发行包与 `SHA256SUMS.txt` 校验清单）。

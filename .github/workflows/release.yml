@@ -1,0 +1,58 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 测试并发布中文编译器发行包
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 运行单元测试与示例验证
+        run: |
+          python -m unittest discover -s tests -v
+          python compiler/chinese_compiler.py examples/hello.zhong -o /tmp/hello.py
+          test "$(python /tmp/hello.py)" = "你好，世界"
+
+      - name: 构建 Wheel / sdist 与完整发行包
+        id: pack
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.tag }}"
+          fi
+          VER="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          pip install -q build
+          python -m build --outdir out
+          tar --exclude='./.git' --exclude='./out' --exclude='__pycache__' -czf "out/Chinese-Compiler-${VER}-bundle.tar.gz" .
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.pack.outputs.tag }}"
+          NOTES="## Chinese-Compiler ${TAG}\n\n中文原生编程语言编译器正式发行版（含 Python Wheel/sdist、完整源码与汉字库归档及 \`SHA256SUMS.txt\`）。"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" out/* --clobber
+          else
+            printf '%b\n' "${NOTES}" | gh release create "${TAG}" out/* --title "Chinese-Compiler ${TAG}" --notes-file -
+          fi
