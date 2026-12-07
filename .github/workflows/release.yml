@@ -27,7 +27,7 @@ jobs:
       - name: 运行单元测试与示例验证
         run: |
           python -m unittest discover -s tests -v
-          python compiler/chinese_compiler.py examples/hello.zhong -o /tmp/hello.py
+          python -m compiler.chinese_compiler examples/hello.zhong -o /tmp/hello.py
           test "$(python /tmp/hello.py)" = "你好，世界"
 
       - name: 构建 Wheel / sdist 与完整发行包
