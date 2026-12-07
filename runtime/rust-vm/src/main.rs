@@ -1,0 +1,179 @@
+use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
+use std::env;
+use std::fs;
+use std::path::Path;
+use std::process::{self, Command};
+
+#[derive(Debug, Clone, PartialEq)]
+enum VmValue { String(String), Number(f64), Integer(i128), Boolean(bool), Null }
+#[derive(Debug)]
+struct VmError(String);
+type Instruction = Vec<Value>;
+struct Frame { return_pc: usize, locals: HashMap<String, VmValue> }
+fn fail(message: impl Into<String>) -> VmError { VmError(message.into()) }
+
+fn valid_name(name: &str) -> bool {
+    let mut chars=name.chars();
+    match chars.next() { Some(c) if c=='_' || c.is_alphabetic()=>{}, _=>return false }
+    chars.all(|c| c=='_' || c.is_alphanumeric())
+}
+fn parse_constant(v:&Value)->Result<VmValue,VmError>{
+    if v.is_null(){return Ok(VmValue::Null)}
+    if let Some(b)=v.as_bool(){return Ok(VmValue::Boolean(b))}
+    if let Some(s)=v.as_str(){return Ok(VmValue::String(s.to_owned()))}
+    let n=v.as_number().ok_or_else(||fail("PUSH_CONST 常量类型无效"))?;
+    if let Some(i)=n.as_i64(){return Ok(VmValue::Integer(i as i128))}
+    if let Some(i)=n.as_u64(){return Ok(VmValue::Integer(i as i128))}
+    let f=n.as_f64().ok_or_else(||fail("无效数字常量"))?;
+    if !f.is_finite(){return Err(fail("不允许非有限浮点数"))}
+    Ok(VmValue::Number(f))
+}
+fn validate(code:&[Instruction])->Result<(),VmError>{
+    if code.is_empty(){return Err(fail("字节码 instructions 必须是非空数组"))}
+    let mut roots=vec![0usize];
+    for (i,row) in code.iter().enumerate(){
+        if row.is_empty(){return Err(fail(format!("第 {} 条指令结构错误",i+1)))}
+        let op=row[0].as_str().ok_or_else(||fail("操作码必须是字符串"))?;
+        let args=&row[1..];
+        let arity=match op{
+            "PUSH_CONST"|"LOAD_NAME"|"STORE_NAME"|"JUMP"|"JUMP_IF_FALSE"=>1,
+            "CALL"=>2,
+            "ADD"|"SUB"|"MUL"|"DIV"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"|"RETURN"|"PRINT"|"HALT"=>0,
+            _=>return Err(fail(format!("未知操作码：{}",op)))
+        };
+        if args.len()!=arity{return Err(fail(format!("{} 指令参数数量错误",op)))}
+        match op{
+            "PUSH_CONST"=>{parse_constant(&args[0])?;}
+            "LOAD_NAME"|"STORE_NAME"=>{let n=args[0].as_str().ok_or_else(||fail("变量名必须是字符串"))?;if !valid_name(n){return Err(fail("变量名无效"))}}
+            "JUMP"|"JUMP_IF_FALSE"=>{let t=args[0].as_u64().ok_or_else(||fail("跳转目标必须是非负整数"))? as usize;if t>=code.len(){return Err(fail("跳转目标越界"))}}
+            "CALL"=>{
+                let t=args[0].as_u64().ok_or_else(||fail("CALL 目标必须是非负整数"))? as usize;
+                if t>=code.len(){return Err(fail("CALL 目标越界"))}
+                let ps=args[1].as_array().ok_or_else(||fail("CALL 参数列表无效"))?;
+                if ps.iter().any(|p|p.as_str().map(|s|!valid_name(s)).unwrap_or(true)){return Err(fail("CALL 参数名称无效"))}
+                roots.push(t);
+            }
+            _=>{}
+        }
+    }
+    let mut q:VecDeque<(usize,i64)>=roots.into_iter().map(|x|(x,0)).collect();
+    let mut depths:HashMap<usize,i64>=HashMap::new();
+    while let Some((pc,depth))=q.pop_front(){
+        if pc>=code.len(){return Err(fail("控制流跳出字节码范围"))}
+        if let Some(old)=depths.get(&pc){if *old!=depth{return Err(fail(format!("第 {} 条指令栈深度不一致",pc+1)))}else{continue}}
+        depths.insert(pc,depth);
+        let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
+        let effect:i64=match op{
+            "PUSH_CONST"|"LOAD_NAME"=>1,
+            "STORE_NAME"|"PRINT"|"RETURN"|"JUMP_IF_FALSE"=>-1,
+            "ADD"|"SUB"|"MUL"|"DIV"|"EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>-1,
+            "CALL"=>1-args[1].as_array().unwrap().len() as i64,
+            _=>0
+        };
+        let after=depth+effect;
+        if after<0{return Err(fail(format!("第 {} 条指令运行栈下溢",pc+1)))}
+        match op{
+            "HALT"=>{if pc+1!=code.len()||after!=0{return Err(fail("HALT 必须在末尾且栈为空"))}}
+            "RETURN"=>{}
+            "JUMP"=>q.push_back((args[0].as_u64().unwrap() as usize,after)),
+            "JUMP_IF_FALSE"=>{q.push_back((args[0].as_u64().unwrap() as usize,after));if pc+1<code.len(){q.push_back((pc+1,after))}}
+            _=>{if pc+1<code.len(){q.push_back((pc+1,after))}else{return Err(fail("程序缺少 HALT"))}}
+        }
+    }
+    if code.last().and_then(|r|r.first()).and_then(Value::as_str)!=Some("HALT"){return Err(fail("字节码必须以 HALT 结束"))}
+    Ok(())
+}
+fn display(v:&VmValue)->String{match v{VmValue::String(s)=>s.clone(),VmValue::Integer(i)=>i.to_string(),VmValue::Number(n)=>if n.fract()==0.0{format!("{:.1}",n)}else{n.to_string()},VmValue::Boolean(b)=>if *b{"真".into()}else{"假".into()},VmValue::Null=>"空".into()}}
+fn add(a:VmValue,b:VmValue)->Result<VmValue,VmError>{match(a,b){
+    (VmValue::String(x),VmValue::String(y))=>Ok(VmValue::String(x+&y)),
+    (VmValue::Integer(x),VmValue::Integer(y))=>x.checked_add(y).map(VmValue::Integer).ok_or_else(||fail("整数加法溢出")),
+    (VmValue::Integer(x),VmValue::Number(y))=>{let r=x as f64+y;if r.is_finite(){Ok(VmValue::Number(r))}else{Err(fail("浮点加法溢出"))}},
+    (VmValue::Number(x),VmValue::Integer(y))=>{let r=x+y as f64;if r.is_finite(){Ok(VmValue::Number(r))}else{Err(fail("浮点加法溢出"))}},
+    (VmValue::Number(x),VmValue::Number(y))=>{let r=x+y;if r.is_finite(){Ok(VmValue::Number(r))}else{Err(fail("浮点加法溢出"))}},
+    (x,y)=>Err(fail(format!("不能执行加法：{} + {}",display(&x),display(&y))))
+}}
+fn numeric(a:VmValue,b:VmValue,op:&str)->Result<VmValue,VmError>{
+    if let (VmValue::Integer(x),VmValue::Integer(y))=(&a,&b){
+        if op=="SUB"{return x.checked_sub(*y).map(VmValue::Integer).ok_or_else(||fail("整数减法溢出"))}
+        if op=="MUL"{return x.checked_mul(*y).map(VmValue::Integer).ok_or_else(||fail("整数乘法溢出"))}
+    }
+    let (x,y)=match(a,b){
+        (VmValue::Integer(x),VmValue::Integer(y))=>(x as f64,y as f64),
+        (VmValue::Integer(x),VmValue::Number(y))=>(x as f64,y),
+        (VmValue::Number(x),VmValue::Integer(y))=>(x,y as f64),
+        (VmValue::Number(x),VmValue::Number(y))=>(x,y),
+        (x,y)=>return Err(fail(format!("{} 只支持数字：{} 与 {}",op,display(&x),display(&y))))
+    };
+    if op=="DIV"&&y==0.0{return Err(fail("除数不能为零"))}
+    let r=match op{"SUB"=>x-y,"MUL"=>x*y,"DIV"=>x/y,_=>return Err(fail("未知数值操作"))};
+    if !r.is_finite(){return Err(fail("数值运算溢出"))}Ok(VmValue::Number(r))
+}
+fn compare(a:&VmValue,b:&VmValue,op:&str)->Result<bool,VmError>{
+    if op=="EQ"{return Ok(a==b)} if op=="NE"{return Ok(a!=b)}
+    let (x,y)=match(a,b){(VmValue::Integer(x),VmValue::Integer(y))=>(*x as f64,*y as f64),(VmValue::Integer(x),VmValue::Number(y))=>(*x as f64,*y),(VmValue::Number(x),VmValue::Integer(y))=>(*x,*y as f64),(VmValue::Number(x),VmValue::Number(y))=>(*x,*y),_=>return Err(fail("大小比较只支持数字"))};
+    Ok(match op{"LT"=>x<y,"LE"=>x<=y,"GT"=>x>y,"GE"=>x>=y,_=>false})
+}
+fn execute(code:&[Instruction])->Result<HashMap<String,VmValue>,VmError>{
+    validate(code)?;let mut stack:Vec<VmValue>=Vec::new();let mut globals=HashMap::new();let mut locals=HashMap::new();let mut frames:Vec<Frame>=Vec::new();let mut pc=0usize;
+    while pc<code.len(){
+        let row=&code[pc];let op=row[0].as_str().unwrap();let args=&row[1..];
+        match op{
+            "PUSH_CONST"=>stack.push(parse_constant(&args[0])?),
+            "LOAD_NAME"=>{let n=args[0].as_str().unwrap();let v=locals.get(n).or_else(||globals.get(n)).cloned().ok_or_else(||fail(format!("变量尚未定义：{}",n)))?;stack.push(v)}
+            "STORE_NAME"=>{let v=stack.pop().ok_or_else(||fail("STORE_NAME 栈下溢"))?;let n=args[0].as_str().unwrap().to_owned();if frames.is_empty(){globals.insert(n,v);}else{locals.insert(n,v);}}
+            "ADD"|"SUB"|"MUL"|"DIV"=>{let b=stack.pop().ok_or_else(||fail("算术栈下溢"))?;let a=stack.pop().ok_or_else(||fail("算术栈下溢"))?;stack.push(if op=="ADD"{add(a,b)?}else{numeric(a,b,op)?})}
+            "EQ"|"NE"|"LT"|"LE"|"GT"|"GE"=>{let b=stack.pop().ok_or_else(||fail("比较栈下溢"))?;let a=stack.pop().ok_or_else(||fail("比较栈下溢"))?;stack.push(VmValue::Boolean(compare(&a,&b,op)?))}
+            "JUMP"=>{pc=args[0].as_u64().unwrap() as usize;continue}
+            "JUMP_IF_FALSE"=>{let c=stack.pop().ok_or_else(||fail("条件栈下溢"))?;match c{VmValue::Boolean(false)=>{pc=args[0].as_u64().unwrap() as usize;continue},VmValue::Boolean(true)=>{},_=>return Err(fail("条件跳转需要布尔值"))}}
+            "CALL"=>{let target=args[0].as_u64().unwrap() as usize;let params=args[1].as_array().unwrap();let mut values=Vec::new();for _ in params{values.push(stack.pop().ok_or_else(||fail("CALL 参数栈下溢"))?)}values.reverse();frames.push(Frame{return_pc:pc+1,locals});locals=HashMap::new();for (p,v) in params.iter().zip(values){locals.insert(p.as_str().unwrap().to_owned(),v);}pc=target;continue}
+            "RETURN"=>{let v=stack.pop().ok_or_else(||fail("RETURN 栈下溢"))?;let frame=frames.pop().ok_or_else(||fail("RETURN 不在函数调用中"))?;locals=frame.locals;pc=frame.return_pc;stack.push(v);continue}
+            "PRINT"=>{let v=stack.pop().ok_or_else(||fail("PRINT 栈下溢"))?;println!("{}",display(&v))}
+            "HALT"=>return Ok(globals),
+            _=>return Err(fail(format!("未知操作码：{}",op)))
+        }pc+=1;
+    }Err(fail("字节码缺少 HALT"))
+}
+fn run_file(path:&str)->Result<(),VmError>{
+    let s=fs::read_to_string(path).map_err(|e|fail(format!("无法读取字节码：{}",e)))?;
+    let a:Value=serde_json::from_str(&s).map_err(|e|fail(format!("JSON 格式错误：{}",e)))?;
+    if a.get("format").and_then(Value::as_str)!=Some("ZHBC"){return Err(fail("不支持的字节码格式"))}
+    if a.get("version").and_then(Value::as_u64)!=Some(1){return Err(fail("不支持的字节码版本"))}
+    let rows=a.get("instructions").and_then(Value::as_array).ok_or_else(||fail("instructions 必须是数组"))?;
+    let code=rows.iter().map(|x|x.as_array().cloned().ok_or_else(||fail("指令必须是数组"))).collect::<Result<Vec<_>,_>>()?;
+    execute(&code)?;Ok(())
+}
+fn run_container(path:&str)->Result<(),VmError>{
+    let source=Path::new(path).canonicalize().map_err(|e|fail(format!("无法定位字节码文件：{}",e)))?;
+    if !source.is_file(){return Err(fail("字节码路径不是普通文件"))}
+    let configured=env::var("ZHONG_CONTAINER_ENGINE").unwrap_or_default();
+    let candidates:Vec<&str>=if configured.is_empty(){vec!["podman","docker"]}else{vec![configured.as_str()]};
+    let mut selected=None;for c in candidates{if Command::new(c).arg("--version").output().map(|o|o.status.success()).unwrap_or(false){selected=Some(c.to_owned());break}}
+    let engine=selected.ok_or_else(||fail("容器模式需要 Podman 或 Docker；原生模式不需要容器引擎"))?;
+    let mount=format!("type=bind,src={},dst=/input/program.zhbc.json,readonly",source.display());
+    let status=Command::new(&engine).args(["run","--rm","--network","none","--read-only","--cap-drop=ALL","--security-opt=no-new-privileges","--memory=128m","--cpus=1","--pids-limit=32","--mount"]).arg(mount).args(["zhong-vm:local","/input/program.zhbc.json"]).status().map_err(|e|fail(format!("无法启动容器引擎：{}",e)))?;
+    if !status.success(){return Err(fail(format!("容器执行失败：{}",status)))}Ok(())
+}
+fn main(){
+    let a:Vec<String>=env::args().collect();
+    if a.len()==2&&(a[1]=="--help"||a[1]=="-h"){println!("用法：zhong-vm [--native|--container] <ZHBC文件>");process::exit(0)}
+    let(mode,path)=match a.as_slice(){[_,p]=>("native",p.as_str()),[_,f,p]if f=="--native"=>("native",p.as_str()),[_,f,p]if f=="--container"=>("container",p.as_str()),_=>{eprintln!("用法：zhong-vm [--native|--container] <ZHBC文件>");process::exit(2)}};
+    let result=if mode=="container"{run_container(path)}else{run_file(path)};
+    if let Err(e)=result{eprintln!("运行错误：{}",e.0);process::exit(1)}
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn row(v:Vec<Value>)->Instruction{v} fn s(x:&str)->Value{Value::String(x.into())}
+ #[test]fn string_add(){assert_eq!(add(VmValue::String("中".into()),VmValue::String("文".into())).unwrap(),VmValue::String("中文".into()))}
+ #[test]fn numeric_ops(){assert_eq!(numeric(VmValue::Integer(9),VmValue::Integer(4),"SUB").unwrap(),VmValue::Integer(5));assert_eq!(numeric(VmValue::Integer(3),VmValue::Integer(4),"MUL").unwrap(),VmValue::Integer(12));}
+ #[test]fn function_call_returns_value(){
+   let p=vec![row(vec![s("JUMP"),Value::from(5)]),row(vec![s("PUSH_CONST"),Value::from(7)]),row(vec![s("RETURN")]),row(vec![s("HALT")]),row(vec![s("HALT")]),row(vec![s("CALL"),Value::from(1),Value::Array(vec![])]),row(vec![s("STORE_NAME"),s("结果")]),row(vec![s("HALT")])];
+   let result=execute(&p).unwrap();assert_eq!(result.get("结果"),Some(&VmValue::Integer(7)));
+ }
+ #[test]fn conditional_jump(){
+   let p=vec![row(vec![s("PUSH_CONST"),Value::Bool(false)]),row(vec![s("JUMP_IF_FALSE"),Value::from(4)]),row(vec![s("PUSH_CONST"),Value::from(9)]),row(vec![s("PRINT")]),row(vec![s("HALT")])];
+   assert!(validate(&p).is_ok());
+ }
+ #[test]fn rejects_stack_underflow(){let p=vec![row(vec![s("PRINT")]),row(vec![s("HALT")])];assert!(validate(&p).is_err())}
+}

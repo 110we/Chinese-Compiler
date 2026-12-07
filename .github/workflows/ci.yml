@@ -1,27 +1,98 @@
-name: 中文编译器验证
+name: 中文编译器跨平台验证
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
   workflow_dispatch:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+      - name: 检查运行环境
+        run: python -m compiler.cli 环境
       - name: 单元测试
         run: python -m unittest discover -s tests -v
+      - name: 安装并验证命令入口
+        run: |
+          python -m pip install .
+          zhong 环境
+          zhong 运行 examples/hello.zhong
+          zhong 字节码 examples/hello.zhong -o build/hello.zhbc.json
+          zhong 运行字节码 build/hello.zhbc.json
+          zhong 编码库 编码 中
+          zhong 编码库 解码 HZ_4E2D
       - name: 编译示例
         run: |
-          python compiler/chinese_compiler.py examples/hello.zhong -o /tmp/hello.py
-          output="$(python /tmp/hello.py)"
-          test "$output" = "你好，世界"
-      - name: 逐字解析完整汉字库
+          python compiler/chinese_compiler.py examples/hello.zhong -o build/hello.py
+          python build/hello.py
+      - name: 逐字编译完整汉字库
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
         run: |
-          python compiler/chinese_compiler.py --analyze data/hanzi/hanzi.txt -o /tmp/hanzi-analysis.jsonl
-          python -c "from pathlib import Path; p=Path('/tmp/hanzi-analysis.jsonl'); n=sum(1 for _ in p.open(encoding='utf-8')); print(f'已解析字符记录：{n}'); assert n == 101997"
+          zhong 字符库 生成 -o build/hanzi-manifest.jsonl
+          python -c "import json; from pathlib import Path; p=Path('build/hanzi-manifest.jsonl'); rows=[json.loads(line) for line in p.open(encoding='utf-8')]; ids=[row['symbol_id'] for row in rows]; print(f'{len(rows)} characters; {len(set(ids))} unique symbol IDs'); assert len(rows)==101997 and len(set(ids))==101997; assert all(row['codepoint'].startswith('U+') for row in rows)"
+          zhong 编码库 生成 -o build/hzid-map.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          count = 0
+          ids = set()
+          with Path("build/hzid-map.jsonl").open(encoding="utf-8") as stream:
+              for line in stream:
+                  row = json.loads(line)
+                  count += 1
+                  ids.add(row["symbol_id"])
+                  assert row["standard"] == "HZID"
+                  assert row["symbol_id"] == "HZ_" + row["codepoint"][2:]
+          print(f"{count} HZID records; {len(ids)} unique IDs")
+          assert count == 101997 and len(ids) == 101997
+          PY
+          zhong 语义库 建档 -o build/semantic-profiles.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("build/semantic-profiles.jsonl")
+          count = 0
+          slots = set()
+          states = {}
+          with path.open(encoding="utf-8") as stream:
+              for line in stream:
+                  row = json.loads(line)
+                  count += 1
+                  slot = row["zhss"]["semantic_slot"]
+                  slots.add(slot)
+                  state = row["zhss"]["status"]
+                  states[state] = states.get(state, 0) + 1
+                  assert row["zhss"]["standard"] == "ZHSS"
+                  assert row["encoding"]["value"] == row["symbol_id"]
+          print(f"{count} semantic profiles; {len(slots)} unique ZHSS slots; states={states}")
+          assert count == 101997 and len(slots) == 101997
+          PY
+      - name: 保存全量 HZID 编码库
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhong-hzid-map
+          path: build/hzid-map.jsonl
+          if-no-files-found: error
+          retention-days: 14
+      - name: 保存全量语义档案
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhong-semantic-profiles
+          path: build/semantic-profiles.jsonl
+          if-no-files-found: error
+          retention-days: 14

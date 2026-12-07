@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "中文原生语言单字语义定义",
+  "type": "object",
+  "required": [
+    "status",
+    "reading_options",
+    "meaning_options",
+    "selection_policy"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "未定义",
+        "candidate",
+        "active",
+        "deprecated"
+      ]
+    },
+    "reading_options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "pinyin",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pinyin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "active",
+              "deprecated"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "meaning_options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "meaning",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "meaning": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pronunciation_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "candidate",
+              "active",
+              "deprecated"
+            ]
+          },
+          "codegen": {
+            "type": "object",
+            "required": [
+              "target",
+              "opcode",
+              "status"
+            ],
+            "properties": {
+              "target": {
+                "const": "ZHBC"
+              },
+              "opcode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "candidate",
+                  "active"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "selection_policy": {
+      "enum": [
+        "explicit",
+        "context_then_explicit"
+      ]
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

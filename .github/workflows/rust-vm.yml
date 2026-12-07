@@ -1,0 +1,38 @@
+name: Rust VM 双模式验证
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust-vm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust 单元测试
+        run: cargo test --manifest-path runtime/rust-vm/Cargo.toml
+      - name: 构建 Rust 虚拟机
+        run: cargo build --release --manifest-path runtime/rust-vm/Cargo.toml
+      - name: 生成 ZHBC v1 样例
+        run: |
+          python -m pip install .
+          zhong 字节码 examples/hello.zhong -o /tmp/hello.zhbc.json
+      - name: 原生模式执行
+        run: |
+          runtime/rust-vm/target/release/zhong-vm --native /tmp/hello.zhbc.json > /tmp/native.txt
+          grep -Fx '你好，世界' /tmp/native.txt
+      - name: 构建隔离容器镜像
+        run: docker build -f runtime/container/Dockerfile -t zhong-vm:local .
+      - name: 容器模式执行
+        env:
+          ZHONG_CONTAINER_ENGINE: docker
+        run: |
+          runtime/rust-vm/target/release/zhong-vm --container /tmp/hello.zhbc.json > /tmp/container.txt
+          grep -Fx '你好，世界' /tmp/container.txt
+          cmp /tmp/native.txt /tmp/container.txt

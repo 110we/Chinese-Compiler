@@ -1,13 +1,16 @@
 {
   "language": "中文原生编程语言",
   "language_version": "0.2.0",
-  "registry_version": 1,
+  "registry_version": 2,
   "character_policy": {
     "default_status": "未定义",
     "allow_single_character_semantics": true,
     "allow_combined_word_semantics": true,
     "require_explicit_definition": true,
-    "note": "Unicode 字符属性不自动等于程序语义。每个单字或组合词的语言含义必须显式登记。"
+    "note": "Unicode 字符属性不自动等于程序语义。每个单字或组合词的语言含义必须显式登记。 多音、多义字符必须提供可选项；上下文无法唯一确定时要求明确选择。",
+    "pronunciation_selection": "context_then_explicit",
+    "meaning_selection": "context_then_explicit",
+    "ambiguity_fallback": "require_explicit_choice"
   },
   "keywords": {
     "变量": {
@@ -23,6 +26,55 @@
       "meaning": "输出表达式的值",
       "arity": "one_expression",
       "status": "active"
+    },
+    "若": {
+      "token": "IF",
+      "category": "control",
+      "meaning": "条件成立时执行代码块",
+      "arity": "condition_and_block",
+      "status": "active"
+    },
+    "否则": {
+      "token": "ELSE",
+      "category": "control",
+      "meaning": "条件不成立时执行代码块",
+      "arity": "block",
+      "status": "active"
+    },
+    "循环": {
+      "token": "WHILE",
+      "category": "control",
+      "meaning": "当条件成立时重复执行代码块",
+      "arity": "condition_and_block",
+      "status": "active"
+    },
+    "函数": {
+      "token": "FUNCTION",
+      "category": "function",
+      "meaning": "定义具名函数",
+      "arity": "name_parameters_and_block",
+      "status": "active"
+    },
+    "返回": {
+      "token": "RETURN",
+      "category": "function",
+      "meaning": "从当前函数返回值",
+      "arity": "one_expression",
+      "status": "active"
+    },
+    "真": {
+      "token": "TRUE",
+      "category": "literal",
+      "meaning": "布尔真值",
+      "arity": "none",
+      "status": "active"
+    },
+    "假": {
+      "token": "FALSE",
+      "category": "literal",
+      "meaning": "布尔假值",
+      "arity": "none",
+      "status": "active"
     }
   },
   "operators": {
@@ -35,11 +87,5789 @@
       "category": "assignment",
       "meaning": "变量赋值",
       "status": "active"
+    },
+    "==": {
+      "category": "comparison",
+      "meaning": "相等比较",
+      "status": "active"
+    },
+    "!=": {
+      "category": "comparison",
+      "meaning": "不等比较",
+      "status": "active"
+    },
+    "<": {
+      "category": "comparison",
+      "meaning": "小于比较",
+      "status": "active"
+    },
+    "<=": {
+      "category": "comparison",
+      "meaning": "小于等于比较",
+      "status": "active"
+    },
+    ">": {
+      "category": "comparison",
+      "meaning": "大于比较",
+      "status": "active"
+    },
+    ">=": {
+      "category": "comparison",
+      "meaning": "大于等于比较",
+      "status": "active"
     }
   },
-  "single_characters": {},
+  "single_characters": {
+    "行": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xing2",
+          "pinyin": "xíng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "hang2",
+          "pinyin": "háng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "重": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhong4",
+          "pinyin": "zhòng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "chong2",
+          "pinyin": "chóng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "乐": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "le4",
+          "pinyin": "lè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "yue4",
+          "pinyin": "yuè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "长": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chang2",
+          "pinyin": "cháng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "zhang3",
+          "pinyin": "zhǎng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "得": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "de2",
+          "pinyin": "dé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "dei3",
+          "pinyin": "děi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        },
+        {
+          "id": "de轻声",
+          "pinyin": "de",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [],
+      "selection_policy": "context_then_explicit",
+      "note": "仅登记读音候选，不自动赋予程序指令语义；含义选项须经审核后另行登记。"
+    },
+    "整": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zheng3",
+          "pinyin": "zhěng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.INT",
+          "meaning": "整数类型：表示有符号或无符号整数数据类型。",
+          "pronunciation_ids": [
+            "zheng3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "浮": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fu2",
+          "pinyin": "fú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.FLOAT",
+          "meaning": "浮点类型：表示浮点数数据类型。",
+          "pronunciation_ids": [
+            "fu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "布": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bu4",
+          "pinyin": "bù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.BOOL",
+          "meaning": "布尔类型：表示布尔真假数据类型。",
+          "pronunciation_ids": [
+            "bu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "字": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zi4",
+          "pinyin": "zì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.CHAR",
+          "meaning": "字符类型：表示单个 Unicode 字符数据类型。",
+          "pronunciation_ids": [
+            "zi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "空": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "kong1",
+          "pinyin": "kōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LITERAL.NULL",
+          "meaning": "空值：表示无值或空引用。",
+          "pronunciation_ids": [
+            "kong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "无": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "wu2",
+          "pinyin": "wú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.VOID",
+          "meaning": "无类型：表示无返回值或空类型。",
+          "pronunciation_ids": [
+            "wu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "真": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhen1",
+          "pinyin": "zhēn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LITERAL.TRUE",
+          "meaning": "布尔真：表示布尔逻辑真值。",
+          "pronunciation_ids": [
+            "zhen1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "假": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jia3",
+          "pinyin": "jiǎ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LITERAL.FALSE",
+          "meaning": "布尔假：表示布尔逻辑假值。",
+          "pronunciation_ids": [
+            "jia3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "零": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ling2",
+          "pinyin": "líng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LITERAL.ZERO",
+          "meaning": "零值：表示数值零。",
+          "pronunciation_ids": [
+            "ling2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "位": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "wei4",
+          "pinyin": "wèi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.BIT",
+          "meaning": "比特位：表示二进制位或位置索引。",
+          "pronunciation_ids": [
+            "wei4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "节": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jie2",
+          "pinyin": "jié",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.BYTE",
+          "meaning": "字节类型：表示 8 位字节数据类型。",
+          "pronunciation_ids": [
+            "jie2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "时": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shi2",
+          "pinyin": "shí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.TIME",
+          "meaning": "时间类型：表示时间戳或时长数据类型。",
+          "pronunciation_ids": [
+            "shi2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "期": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qi1",
+          "pinyin": "qī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.DATE",
+          "meaning": "日期类型：表示日历日期数据类型。",
+          "pronunciation_ids": [
+            "qi1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "元": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yuan2",
+          "pinyin": "yuán",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.TUPLE",
+          "meaning": "元组类型：表示固定长度的异构值序列。",
+          "pronunciation_ids": [
+            "yuan2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "值": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhi2",
+          "pinyin": "zhí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.LITERAL",
+          "meaning": "值：表示求值结果或数据值本身。",
+          "pronunciation_ids": [
+            "zhi2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "量": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "liang4",
+          "pinyin": "liàng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.QUANTITY",
+          "meaning": "量值：表示可度量的数据量或常量单元。",
+          "pronunciation_ids": [
+            "liang4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "常": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chang2",
+          "pinyin": "cháng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.CONST",
+          "meaning": "常量声明：声明不可重新绑定的常量。",
+          "pronunciation_ids": [
+            "chang2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "定": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ding4",
+          "pinyin": "dìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.DEFINE",
+          "meaning": "定义：定义符号、类型或规则。",
+          "pronunciation_ids": [
+            "ding4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "声": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "sheng1",
+          "pinyin": "shēng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.DECLARE",
+          "meaning": "前置声明：声明符号签名而不立即给出实现。",
+          "pronunciation_ids": [
+            "sheng1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "型": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xing2",
+          "pinyin": "xíng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.TYPE_ALIAS",
+          "meaning": "类型定义：定义自定义类型或类型别名。",
+          "pronunciation_ids": [
+            "xing2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "类": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lei4",
+          "pinyin": "lèi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.CLASS",
+          "meaning": "类定义：定义包含状态与方法的面向对象类。",
+          "pronunciation_ids": [
+            "lei4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "构": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "gou4",
+          "pinyin": "gòu",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.STRUCT",
+          "meaning": "结构体：定义复合数据结构。",
+          "pronunciation_ids": [
+            "gou4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "枚": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mei2",
+          "pinyin": "méi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.ENUM",
+          "meaning": "枚举类型：定义有限具名变体的枚举类型。",
+          "pronunciation_ids": [
+            "mei2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "接": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jie1",
+          "pinyin": "jiē",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.INTERFACE",
+          "meaning": "接口定义：定义行为契约或抽象接口。",
+          "pronunciation_ids": [
+            "jie1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "特": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "te4",
+          "pinyin": "tè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.TRAIT",
+          "meaning": "特征定义：定义可组合的行为特征（Trait）。",
+          "pronunciation_ids": [
+            "te4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "泛": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fan4",
+          "pinyin": "fàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.GENERIC",
+          "meaning": "泛型参数：声明参数化多态的类型参数。",
+          "pronunciation_ids": [
+            "fan4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "域": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yu4",
+          "pinyin": "yù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.NAMESPACE",
+          "meaning": "作用域：定义命名空间或词法作用域边界。",
+          "pronunciation_ids": [
+            "yu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "局": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ju2",
+          "pinyin": "jú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.LOCAL",
+          "meaning": "局部作用域：限定声明仅在当前块或函数内可见。",
+          "pronunciation_ids": [
+            "ju2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "全": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "quan2",
+          "pinyin": "quán",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.GLOBAL",
+          "meaning": "全局作用域：声明在模块或全局范围内可见的符号。",
+          "pronunciation_ids": [
+            "quan2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "静": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.STATIC",
+          "meaning": "静态修饰：表示编译期绑定或静态存储期。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "公": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "gong1",
+          "pinyin": "gōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.PUBLIC",
+          "meaning": "公有可见：允许外部模块访问该符号。",
+          "pronunciation_ids": [
+            "gong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "私": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "si1",
+          "pinyin": "sī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.PRIVATE",
+          "meaning": "私有可见：限定仅当前模块或类型内部可访问。",
+          "pronunciation_ids": [
+            "si1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "保": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bao3",
+          "pinyin": "bǎo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SCOPE.PROTECTED",
+          "meaning": "受保护可见：允许当前类型及其派生类型访问。",
+          "pronunciation_ids": [
+            "bao3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "只": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhi3",
+          "pinyin": "zhǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MOD.READONLY",
+          "meaning": "只读修饰：禁止在初始化后修改目标值。",
+          "pronunciation_ids": [
+            "zhi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "可": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ke3",
+          "pinyin": "kě",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MOD.MUTABLE",
+          "meaning": "可变修饰：显式允许修改绑定或引用目标。",
+          "pronunciation_ids": [
+            "ke3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "引": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yin3",
+          "pinyin": "yǐn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.REFERENCE",
+          "meaning": "引用类型：表示对已有值的非拥有引用。",
+          "pronunciation_ids": [
+            "yin3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "指": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhi3",
+          "pinyin": "zhǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TYPE.POINTER",
+          "meaning": "指针类型：表示指向内存地址的指针。",
+          "pronunciation_ids": [
+            "zhi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "别": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bie2",
+          "pinyin": "bié",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.DECL.ALIAS",
+          "meaning": "别名：为现有符号或类型创建别名。",
+          "pronunciation_ids": [
+            "bie2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "乘": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "cheng2",
+          "pinyin": "chéng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.MULTIPLY",
+          "meaning": "乘法：对两个数值执行乘法运算。",
+          "pronunciation_ids": [
+            "cheng2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "除": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chu2",
+          "pinyin": "chú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.DIVIDE",
+          "meaning": "除法：对两个数值执行除法运算。",
+          "pronunciation_ids": [
+            "chu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "余": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yu2",
+          "pinyin": "yú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.REMAINDER",
+          "meaning": "取余：计算整数除法的余数。",
+          "pronunciation_ids": [
+            "yu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "模": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mo2",
+          "pinyin": "mó",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.MODULO",
+          "meaning": "取模：执行数学模运算。",
+          "pronunciation_ids": [
+            "mo2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "幂": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mi4",
+          "pinyin": "mì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.POWER",
+          "meaning": "乘方：计算底数的指数次幂。",
+          "pronunciation_ids": [
+            "mi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "根": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "gen1",
+          "pinyin": "gēn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.SQRT",
+          "meaning": "平方根：计算非负数值的平方根。",
+          "pronunciation_ids": [
+            "gen1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "负": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fu4",
+          "pinyin": "fù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.NEGATE",
+          "meaning": "取负：对数值执行一元取负运算。",
+          "pronunciation_ids": [
+            "fu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "正": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zheng4",
+          "pinyin": "zhèng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.POSITIVE",
+          "meaning": "取正：一元正号运算。",
+          "pronunciation_ids": [
+            "zheng4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "绝": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jue2",
+          "pinyin": "jué",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.ABS",
+          "meaning": "绝对值：返回数值的绝对值。",
+          "pronunciation_ids": [
+            "jue2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "增": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zeng1",
+          "pinyin": "zēng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.INCREMENT",
+          "meaning": "自增：将数值增加一个单位。",
+          "pronunciation_ids": [
+            "zeng1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "缩": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "suo1",
+          "pinyin": "suō",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.DECREMENT",
+          "meaning": "自减：将数值减少一个单位。",
+          "pronunciation_ids": [
+            "suo1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "大": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "da4",
+          "pinyin": "dà",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.GREATER",
+          "meaning": "大于比较：判断左操作数是否大于右操作数。",
+          "pronunciation_ids": [
+            "da4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "小": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xiao3",
+          "pinyin": "xiǎo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.LESS",
+          "meaning": "小于比较：判断左操作数是否小于右操作数。",
+          "pronunciation_ids": [
+            "xiao3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "等": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "deng3",
+          "pinyin": "děng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.EQUAL",
+          "meaning": "相等比较：判断两个值是否相等。",
+          "pronunciation_ids": [
+            "deng3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "异": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yi4",
+          "pinyin": "yì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.NOT_EQUAL",
+          "meaning": "不等比较：判断两个值是否不相等。",
+          "pronunciation_ids": [
+            "yi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "比": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bi3",
+          "pinyin": "bǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.COMPARE",
+          "meaning": "三路比较：比较两个值的大小顺序关系。",
+          "pronunciation_ids": [
+            "bi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "和": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "he2",
+          "pinyin": "hé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.SUM",
+          "meaning": "求和：计算数值序列的总和。",
+          "pronunciation_ids": [
+            "he2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "积": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ji1",
+          "pinyin": "jī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.PRODUCT",
+          "meaning": "求积：计算数值序列的乘积。",
+          "pronunciation_ids": [
+            "ji1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "均": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jun1",
+          "pinyin": "jūn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.AVERAGE",
+          "meaning": "平均值：计算数值序列的算术平均值。",
+          "pronunciation_ids": [
+            "jun1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "商": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shang1",
+          "pinyin": "shāng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OP.FLOOR_DIV",
+          "meaning": "整除商：计算向下取整的除法商。",
+          "pronunciation_ids": [
+            "shang1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "舍": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "she3",
+          "pinyin": "shě",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.ROUND",
+          "meaning": "四舍五入：将浮点数舍入到最接近的整数。",
+          "pronunciation_ids": [
+            "she3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "顶": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ding3",
+          "pinyin": "dǐng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.CEIL",
+          "meaning": "向上取整：返回不小于给定数的最小整数。",
+          "pronunciation_ids": [
+            "ding3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "底": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "di3",
+          "pinyin": "dǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.FLOOR",
+          "meaning": "向下取整：返回不大于给定数的最大整数。",
+          "pronunciation_ids": [
+            "di3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "随": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "sui2",
+          "pinyin": "suí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.RANDOM",
+          "meaning": "随机数：生成伪随机数值。",
+          "pronunciation_ids": [
+            "sui2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "限": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xian4",
+          "pinyin": "xiàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MATH.CLAMP",
+          "meaning": "范围限制：将数值限制在上下界区间内。",
+          "pronunciation_ids": [
+            "xian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "与": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yu3",
+          "pinyin": "yǔ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LOGIC.AND",
+          "meaning": "逻辑与：短路逻辑与运算。",
+          "pronunciation_ids": [
+            "yu3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "或": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "huo4",
+          "pinyin": "huò",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LOGIC.OR",
+          "meaning": "逻辑或：短路逻辑或运算。",
+          "pronunciation_ids": [
+            "huo4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "非": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fei1",
+          "pinyin": "fēi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.LOGIC.NOT",
+          "meaning": "逻辑非：对布尔值执行逻辑取反。",
+          "pronunciation_ids": [
+            "fei1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "反": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fan3",
+          "pinyin": "fǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.NOT",
+          "meaning": "按位取反：对整数的每一个二进制位取反。",
+          "pronunciation_ids": [
+            "fan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "左": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zuo3",
+          "pinyin": "zuǒ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.SHL",
+          "meaning": "左移位：将二进制位向左移动指定位数。",
+          "pronunciation_ids": [
+            "zuo3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "右": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "you4",
+          "pinyin": "yòu",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.SHR",
+          "meaning": "右移位：将二进制位向右移动指定位数。",
+          "pronunciation_ids": [
+            "you4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "掩": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yan3",
+          "pinyin": "yǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.MASK",
+          "meaning": "位掩码：使用掩码提取或屏蔽特定二进制位。",
+          "pronunciation_ids": [
+            "yan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "置": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhi4",
+          "pinyin": "zhì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.SET",
+          "meaning": "置位：将指定二进制位设为 1。",
+          "pronunciation_ids": [
+            "zhi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "清": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qing1",
+          "pinyin": "qīng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.BITWISE.CLEAR",
+          "meaning": "清零：将指定二进制位清零或重置状态。",
+          "pronunciation_ids": [
+            "qing1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "则": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ze2",
+          "pinyin": "zé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.THEN",
+          "meaning": "条件成立分支：引导条件判断成立后执行的语句块。",
+          "pronunciation_ids": [
+            "ze2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "另": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ling4",
+          "pinyin": "lìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.ELIF",
+          "meaning": "否则若：表示链式条件分支中的备选条件。",
+          "pronunciation_ids": [
+            "ling4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "选": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xuan3",
+          "pinyin": "xuǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.SWITCH",
+          "meaning": "多路选择：根据表达式的值匹配对应分支。",
+          "pronunciation_ids": [
+            "xuan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "案": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "an4",
+          "pinyin": "àn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.CASE",
+          "meaning": "匹配分支项：定义多路选择中的单个匹配模式。",
+          "pronunciation_ids": [
+            "an4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "默": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mo4",
+          "pinyin": "mò",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.DEFAULT",
+          "meaning": "默认分支：多路选择中未匹配任何项时的兜底分支。",
+          "pronunciation_ids": [
+            "mo4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "遍": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bian4",
+          "pinyin": "biàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.FOR",
+          "meaning": "遍历循环：按迭代器或范围遍历集合元素。",
+          "pronunciation_ids": [
+            "bian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "每": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mei3",
+          "pinyin": "měi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.EACH",
+          "meaning": "逐项迭代：对集合中的每一项执行操作。",
+          "pronunciation_ids": [
+            "mei3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "断": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "duan4",
+          "pinyin": "duàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.BREAK",
+          "meaning": "跳出循环：立即终止当前最内层循环。",
+          "pronunciation_ids": [
+            "duan4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "续": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xu4",
+          "pinyin": "xù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.CONTINUE",
+          "meaning": "继续下轮：跳过当前循环体剩余部分并进入下一轮。",
+          "pronunciation_ids": [
+            "xu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "跳": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tiao4",
+          "pinyin": "tiào",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.JUMP",
+          "meaning": "跳转：无条件跳转到目标标签位置。",
+          "pronunciation_ids": [
+            "tiao4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "退": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tui4",
+          "pinyin": "tuì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.EXIT",
+          "meaning": "退出程序：以指定退出码结束当前进程。",
+          "pronunciation_ids": [
+            "tui4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "待": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dai4",
+          "pinyin": "dài",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.WAIT",
+          "meaning": "等待：阻塞等待某个条件或事件完成。",
+          "pronunciation_ids": [
+            "dai4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "休": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xiu1",
+          "pinyin": "xiū",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.SLEEP",
+          "meaning": "休眠：暂停当前执行流指定时长。",
+          "pronunciation_ids": [
+            "xiu1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "过": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "guo4",
+          "pinyin": "guò",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.PASS",
+          "meaning": "空操作：占位语句，不执行任何实际动作。",
+          "pronunciation_ids": [
+            "guo4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "起": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qi3",
+          "pinyin": "qǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.START",
+          "meaning": "启动入口：标记程序或流程的起始入口。",
+          "pronunciation_ids": [
+            "qi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "终": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhong1",
+          "pinyin": "zhōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.END",
+          "meaning": "结束标记：标记代码块或流程的结束位置。",
+          "pronunciation_ids": [
+            "zhong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "调": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "diao4",
+          "pinyin": "diào",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.CALL",
+          "meaning": "函数调用：调用指定函数并传入实参。",
+          "pronunciation_ids": [
+            "diao4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "参": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "can1",
+          "pinyin": "cān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.PARAM",
+          "meaning": "函数参数：声明或引用函数的输入参数。",
+          "pronunciation_ids": [
+            "can1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "闭": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bi4",
+          "pinyin": "bì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.CLOSURE",
+          "meaning": "闭包：捕获外部词法环境的函数对象。",
+          "pronunciation_ids": [
+            "bi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "匿": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ni4",
+          "pinyin": "nì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.LAMBDA",
+          "meaning": "匿名函数：定义无需具名的内联函数表达式。",
+          "pronunciation_ids": [
+            "ni4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "递": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "di4",
+          "pinyin": "dì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.RECURSE",
+          "meaning": "递归调用：标记或执行函数对自身的递归调用。",
+          "pronunciation_ids": [
+            "di4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "生": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "sheng1",
+          "pinyin": "shēng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.GENERATOR",
+          "meaning": "生成器：定义可按需暂停和恢复产出的生成器函数。",
+          "pronunciation_ids": [
+            "sheng1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "产": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chan3",
+          "pinyin": "chǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.YIELD",
+          "meaning": "产出值：从生成器中产出一个值并挂起执行。",
+          "pronunciation_ids": [
+            "chan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "回": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "hui2",
+          "pinyin": "huí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.CALLBACK",
+          "meaning": "回调函数：作为参数传递并在事件完成时调用的函数。",
+          "pronunciation_ids": [
+            "hui2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "绑": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bang3",
+          "pinyin": "bǎng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.BIND",
+          "meaning": "参数绑定：将函数与特定接收者或部分参数绑定。",
+          "pronunciation_ids": [
+            "bang3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "映": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ying4",
+          "pinyin": "yìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.MAP",
+          "meaning": "映射变换：对集合中每个元素应用函数并返回新集合。",
+          "pronunciation_ids": [
+            "ying4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "滤": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lv4",
+          "pinyin": "lǜ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.FILTER",
+          "meaning": "条件过滤：保留集合中满足谓词条件的元素。",
+          "pronunciation_ids": [
+            "lv4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "归": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "gui1",
+          "pinyin": "guī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.REDUCE",
+          "meaning": "归约聚合：将集合元素累积归约为单个结果值。",
+          "pronunciation_ids": [
+            "gui1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "折": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhe2",
+          "pinyin": "zhé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.FOLD",
+          "meaning": "折叠运算：带初始累积值的序列折叠操作。",
+          "pronunciation_ids": [
+            "zhe2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "组": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zu3",
+          "pinyin": "zǔ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FUNCTION.COMPOSE",
+          "meaning": "函数组合：将多个函数按顺序组合为新函数。",
+          "pronunciation_ids": [
+            "zu3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "列": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lie4",
+          "pinyin": "liè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.LIST",
+          "meaning": "列表类型：有序可变的元素序列容器。",
+          "pronunciation_ids": [
+            "lie4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "阵": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhen4",
+          "pinyin": "zhèn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.ARRAY",
+          "meaning": "数组类型：定长连续内存存储的同构元素集合。",
+          "pronunciation_ids": [
+            "zhen4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "表": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "biao3",
+          "pinyin": "biǎo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.MAP",
+          "meaning": "映射表：键值对关联容器（字典/哈希表）。",
+          "pronunciation_ids": [
+            "biao3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "集": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ji2",
+          "pinyin": "jí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.SET",
+          "meaning": "集合类型：无重复元素的无序或有序集合。",
+          "pronunciation_ids": [
+            "ji2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "栈": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhan4",
+          "pinyin": "zhàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.STACK",
+          "meaning": "栈结构：后进先出（LIFO）线性数据结构。",
+          "pronunciation_ids": [
+            "zhan4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "队": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dui4",
+          "pinyin": "duì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.QUEUE",
+          "meaning": "队列结构：先进先出（FIFO）线性数据结构。",
+          "pronunciation_ids": [
+            "dui4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "树": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shu4",
+          "pinyin": "shù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.TREE",
+          "meaning": "树结构：层次化节点数据结构。",
+          "pronunciation_ids": [
+            "shu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "图": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tu2",
+          "pinyin": "tú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.GRAPH",
+          "meaning": "图结构：由顶点与边组成的网络数据结构。",
+          "pronunciation_ids": [
+            "tu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "链": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lian4",
+          "pinyin": "liàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.LINKED_LIST",
+          "meaning": "链表结构：通过节点引用串联的线性结构。",
+          "pronunciation_ids": [
+            "lian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "点": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dian3",
+          "pinyin": "diǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.NODE",
+          "meaning": "节点：树、图或链表中的单个数据节点。",
+          "pronunciation_ids": [
+            "dian3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "边": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bian1",
+          "pinyin": "biān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.EDGE",
+          "meaning": "边关系：图中连接两个顶点的边。",
+          "pronunciation_ids": [
+            "bian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "键": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jian4",
+          "pinyin": "jiàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.KEY",
+          "meaning": "键名：映射表或记录中用于索引的键。",
+          "pronunciation_ids": [
+            "jian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "项": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xiang4",
+          "pinyin": "xiàng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.ITEM",
+          "meaning": "条目：集合或映射表中的单个元素项。",
+          "pronunciation_ids": [
+            "xiang4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "首": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shou3",
+          "pinyin": "shǒu",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.FIRST",
+          "meaning": "首元素：获取序列的第一个元素。",
+          "pronunciation_ids": [
+            "shou3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "尾": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "wei3",
+          "pinyin": "wěi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.LAST",
+          "meaning": "尾元素：获取序列的最后一个元素。",
+          "pronunciation_ids": [
+            "wei3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "添": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tian1",
+          "pinyin": "tiān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.APPEND",
+          "meaning": "追加元素：向容器末尾添加元素。",
+          "pronunciation_ids": [
+            "tian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "删": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shan1",
+          "pinyin": "shān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.DELETE",
+          "meaning": "删除元素：从容器中移除指定元素或键。",
+          "pronunciation_ids": [
+            "shan1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "插": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "cha1",
+          "pinyin": "chā",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.INSERT",
+          "meaning": "插入元素：在指定索引位置插入元素。",
+          "pronunciation_ids": [
+            "cha1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "推": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tui1",
+          "pinyin": "tuī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.PUSH",
+          "meaning": "压入：将元素压入栈顶或队列。",
+          "pronunciation_ids": [
+            "tui1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "弹": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tan2",
+          "pinyin": "tán",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.POP",
+          "meaning": "弹出：移除并返回栈顶或末尾元素。",
+          "pronunciation_ids": [
+            "tan2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "查": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "cha2",
+          "pinyin": "chá",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.LOOKUP",
+          "meaning": "按键查找：在容器中根据键或条件查询值。",
+          "pronunciation_ids": [
+            "cha2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "寻": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xun2",
+          "pinyin": "xún",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.SEARCH",
+          "meaning": "搜索定位：在序列中搜索匹配项的位置。",
+          "pronunciation_ids": [
+            "xun2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "排": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pai2",
+          "pinyin": "pái",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.SORT",
+          "meaning": "排序：按指定比较规则对序列排序。",
+          "pronunciation_ids": [
+            "pai2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "逆": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ni4",
+          "pinyin": "nì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.REVERSE",
+          "meaning": "反转序列：将序列中的元素顺序颠倒。",
+          "pronunciation_ids": [
+            "ni4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "切": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qie1",
+          "pinyin": "qiē",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.SLICE",
+          "meaning": "切片：截取序列的指定子区间。",
+          "pronunciation_ids": [
+            "qie1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "拼": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pin1",
+          "pinyin": "pīn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.CONCAT",
+          "meaning": "拼接：将多个序列或字符串连接为一个。",
+          "pronunciation_ids": [
+            "pin1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "合": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "he2",
+          "pinyin": "hé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.MERGE",
+          "meaning": "合并：将多个容器合并为一个容器。",
+          "pronunciation_ids": [
+            "he2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "分": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fen1",
+          "pinyin": "fēn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.SPLIT",
+          "meaning": "分割：按分隔符或条件拆分序列。",
+          "pronunciation_ids": [
+            "fen1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "拆": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chai1",
+          "pinyin": "chāi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.UNPACK",
+          "meaning": "解包：将复合结构拆解为独立变量绑定。",
+          "pronunciation_ids": [
+            "chai1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "并": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bing4",
+          "pinyin": "bìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.UNION",
+          "meaning": "并集：计算两个集合的并集。",
+          "pronunciation_ids": [
+            "bing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "交": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jiao1",
+          "pinyin": "jiāo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.INTERSECT",
+          "meaning": "交集：计算两个集合的交集。",
+          "pronunciation_ids": [
+            "jiao1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "差": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "cha1",
+          "pinyin": "chā",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.DIFF",
+          "meaning": "差集：计算两个集合的差集。",
+          "pronunciation_ids": [
+            "cha1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "含": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "han2",
+          "pinyin": "hán",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.CONTAINS",
+          "meaning": "包含判断：判断容器是否包含指定元素。",
+          "pronunciation_ids": [
+            "han2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "度": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "du4",
+          "pinyin": "dù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.LENGTH",
+          "meaning": "元素数量：返回容器或字符串的长度。",
+          "pronunciation_ids": [
+            "du4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "容": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "rong2",
+          "pinyin": "róng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.CAPACITY",
+          "meaning": "容器容量：返回容器已分配的容量上限。",
+          "pronunciation_ids": [
+            "rong2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "净": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.COLLECTION.CLEAR",
+          "meaning": "清空容器：移除容器中的所有元素。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "拷": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "kao3",
+          "pinyin": "kǎo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.COPY",
+          "meaning": "浅拷贝：复制值或容器的浅层副本。",
+          "pronunciation_ids": [
+            "kao3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "克": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ke4",
+          "pinyin": "kè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.CLONE",
+          "meaning": "深拷贝：递归创建值的独立深层副本。",
+          "pronunciation_ids": [
+            "ke4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "串": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "chuan4",
+          "pinyin": "chuàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.TEXT",
+          "meaning": "字符串：表示不可变或可变字符序列。",
+          "pronunciation_ids": [
+            "chuan4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "符": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fu2",
+          "pinyin": "fú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.SYMBOL",
+          "meaning": "符号：表示词法符号或内部驻留符号。",
+          "pronunciation_ids": [
+            "fu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "码": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ma3",
+          "pinyin": "mǎ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.CODEPOINT",
+          "meaning": "字符码点：获取字符的编码数值。",
+          "pronunciation_ids": [
+            "ma3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "编": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bian1",
+          "pinyin": "biān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CODEC.ENCODE",
+          "meaning": "编码序列化：将数据结构编码为字节或文本格式。",
+          "pronunciation_ids": [
+            "bian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "译": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yi4",
+          "pinyin": "yì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CODEC.DECODE",
+          "meaning": "解码反序列化：将字节或文本格式解码为数据结构。",
+          "pronunciation_ids": [
+            "yi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "格": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ge2",
+          "pinyin": "gé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.FORMAT",
+          "meaning": "格式化：按模板将参数格式化为字符串。",
+          "pronunciation_ids": [
+            "ge2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "替": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ti4",
+          "pinyin": "tì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.REPLACE",
+          "meaning": "文本替换：替换字符串中的匹配子串。",
+          "pronunciation_ids": [
+            "ti4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "匹": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pi3",
+          "pinyin": "pǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.MATCH",
+          "meaning": "模式匹配：检查文本是否匹配指定正则或模式。",
+          "pronunciation_ids": [
+            "pi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "截": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jie2",
+          "pinyin": "jié",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.SUBSTRING",
+          "meaning": "截取子串：按起止偏移截取子字符串。",
+          "pronunciation_ids": [
+            "jie2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "修": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xiu1",
+          "pinyin": "xiū",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.STRING.TRIM",
+          "meaning": "修剪空白：去除字符串首尾空白字符。",
+          "pronunciation_ids": [
+            "xiu1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "转": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhuan3",
+          "pinyin": "zhuǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.CAST",
+          "meaning": "类型转换：将值显式转换为目标数据类型。",
+          "pronunciation_ids": [
+            "zhuan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "析": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xi1",
+          "pinyin": "xī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CODEC.PARSE",
+          "meaning": "语法解析：将文本解析为结构化值或语法树。",
+          "pronunciation_ids": [
+            "xi1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "印": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yin4",
+          "pinyin": "yìn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.PRINT",
+          "meaning": "格式化打印：向输出流打印格式化文本。",
+          "pronunciation_ids": [
+            "yin4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "读": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "du2",
+          "pinyin": "dú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.READ",
+          "meaning": "读取数据：从文件、流或输入源读取数据。",
+          "pronunciation_ids": [
+            "du2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "写": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xie3",
+          "pinyin": "xiě",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.WRITE",
+          "meaning": "写入数据：向文件、流或输出目标写入数据。",
+          "pronunciation_ids": [
+            "xie3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "开": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "kai1",
+          "pinyin": "kāi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.OPEN",
+          "meaning": "打开资源：打开文件、连接或系统句柄。",
+          "pronunciation_ids": [
+            "kai1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "关": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "guan1",
+          "pinyin": "guān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.CLOSE",
+          "meaning": "关闭资源：关闭已打开的句柄并释放资源。",
+          "pronunciation_ids": [
+            "guan1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "建": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jian4",
+          "pinyin": "jiàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.CREATE",
+          "meaning": "创建文件或目录：在文件系统中新建文件或目录。",
+          "pronunciation_ids": [
+            "jian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "毁": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "hui3",
+          "pinyin": "huǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.REMOVE",
+          "meaning": "销毁文件：从文件系统中删除文件或目录。",
+          "pronunciation_ids": [
+            "hui3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "迁": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qian1",
+          "pinyin": "qiān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.MOVE",
+          "meaning": "移动重命名：移动或重命名文件与目录。",
+          "pronunciation_ids": [
+            "qian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "复": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fu4",
+          "pinyin": "fù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.COPY",
+          "meaning": "复制文件：复制文件或目录内容到目标路径。",
+          "pronunciation_ids": [
+            "fu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "改": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "gai3",
+          "pinyin": "gǎi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.VALUE.MODIFY",
+          "meaning": "原地修改：就地更新目标对象的内容。",
+          "pronunciation_ids": [
+            "gai3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "刷": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shua1",
+          "pinyin": "shuā",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.FLUSH",
+          "meaning": "刷新缓冲：将缓冲区数据强制写入底层设备。",
+          "pronunciation_ids": [
+            "shua1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "流": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "liu2",
+          "pinyin": "liú",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.STREAM",
+          "meaning": "数据流：表示连续可读写的字节或字符流。",
+          "pronunciation_ids": [
+            "liu2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "管": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "guan3",
+          "pinyin": "guǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.PIPE",
+          "meaning": "管道：连接一个输出端与另一个输入端的管道。",
+          "pronunciation_ids": [
+            "guan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "缓": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "huan3",
+          "pinyin": "huǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.BUFFER",
+          "meaning": "缓冲区：用于暂存读写数据的内存缓冲区。",
+          "pronunciation_ids": [
+            "huan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "档": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dang4",
+          "pinyin": "dàng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.FILE",
+          "meaning": "文件对象：表示文件系统中的文件句柄。",
+          "pronunciation_ids": [
+            "dang4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "录": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lu4",
+          "pinyin": "lù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.DIR",
+          "meaning": "目录对象：表示文件系统中的目录路径。",
+          "pronunciation_ids": [
+            "lu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "径": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.FS.PATH",
+          "meaning": "路径：表示跨平台文件系统路径。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "锚": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mao2",
+          "pinyin": "máo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.SEEK",
+          "meaning": "流定位：移动文件或流的当前读写指针位置。",
+          "pronunciation_ids": [
+            "mao2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "报": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bao4",
+          "pinyin": "bào",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.LOG",
+          "meaning": "日志记录：输出结构化运行日志信息。",
+          "pronunciation_ids": [
+            "bao4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "警": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing3",
+          "pinyin": "jǐng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.IO.WARN",
+          "meaning": "警告输出：输出非致命告警信息。",
+          "pronunciation_ids": [
+            "jing3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "试": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shi4",
+          "pinyin": "shì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.TRY",
+          "meaning": "异常尝试块：包裹可能抛出异常的代码块。",
+          "pronunciation_ids": [
+            "shi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "捕": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bu3",
+          "pinyin": "bǔ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.CATCH",
+          "meaning": "捕获异常：捕获并处理指定类型的异常。",
+          "pronunciation_ids": [
+            "bu3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "抛": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pao1",
+          "pinyin": "pāo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.THROW",
+          "meaning": "抛出异常：主动抛出错误或异常对象。",
+          "pronunciation_ids": [
+            "pao1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "毕": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bi4",
+          "pinyin": "bì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.FINALLY",
+          "meaning": "最终清理块：无论是否发生异常都会执行的清理块。",
+          "pronunciation_ids": [
+            "bi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "验": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yan4",
+          "pinyin": "yàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.ASSERT",
+          "meaning": "断言检查：在条件不满足时触发断言失败。",
+          "pronunciation_ids": [
+            "yan4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "误": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "wu4",
+          "pinyin": "wù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.OBJECT",
+          "meaning": "错误类型：表示可传递和处理的错误对象。",
+          "pronunciation_ids": [
+            "wu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "慌": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "huang1",
+          "pinyin": "huāng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.PANIC",
+          "meaning": "不可恢复恐慌：遇到致命错误时立即中止当前执行栈。",
+          "pronunciation_ids": [
+            "huang1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "救": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jiu4",
+          "pinyin": "jiù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.ERROR.RECOVER",
+          "meaning": "错误恢复：从恐慌或异常状态中捕获并恢复执行。",
+          "pronunciation_ids": [
+            "jiu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "块": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "kuai4",
+          "pinyin": "kuài",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.BLOCK",
+          "meaning": "代码块：界定独立词法作用域的语句块。",
+          "pronunciation_ids": [
+            "kuai4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "包": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "bao1",
+          "pinyin": "bāo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.PACKAGE",
+          "meaning": "代码包：组织多个模块的发布与命名单元。",
+          "pronunciation_ids": [
+            "bao1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "导": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dao3",
+          "pinyin": "dǎo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.IMPORT",
+          "meaning": "导入模块：从外部模块引入符号到当前作用域。",
+          "pronunciation_ids": [
+            "dao3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "曝": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pu4",
+          "pinyin": "pù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.EXPORT",
+          "meaning": "导出符号：将模块内部符号公开给外部使用。",
+          "pronunciation_ids": [
+            "pu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "库": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ku4",
+          "pinyin": "kù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.LIBRARY",
+          "meaning": "代码库：可复用的编译单元或库集合。",
+          "pronunciation_ids": [
+            "ku4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "依": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yi1",
+          "pinyin": "yī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MODULE.DEPENDENCY",
+          "meaning": "依赖声明：声明模块所依赖的外部包或版本。",
+          "pronunciation_ids": [
+            "yi1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "版": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ban3",
+          "pinyin": "bǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.VERSION",
+          "meaning": "版本标识：表示模块或语言规范的版本号。",
+          "pronunciation_ids": [
+            "ban3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "注": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhu4",
+          "pinyin": "zhù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.ANNOTATION",
+          "meaning": "注解属性：附加在声明上的编译期元数据注解。",
+          "pronunciation_ids": [
+            "zhu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "标": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "biao1",
+          "pinyin": "biāo",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CTRL.LABEL",
+          "meaning": "语句标签：用于跳转或指定循环层级的标签。",
+          "pronunciation_ids": [
+            "biao1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "宏": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "hong2",
+          "pinyin": "hóng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.MACRO",
+          "meaning": "宏定义：定义编译期代码生成与语法扩展宏。",
+          "pronunciation_ids": [
+            "hong2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "展": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhan3",
+          "pinyin": "zhǎn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.EXPAND",
+          "meaning": "宏展开：将宏调用展开为底层语法树。",
+          "pronunciation_ids": [
+            "zhan3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "址": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhi3",
+          "pinyin": "zhǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.ADDRESS",
+          "meaning": "内存地址：获取对象的底层内存地址。",
+          "pronunciation_ids": [
+            "zhi3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "配": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pei4",
+          "pinyin": "pèi",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.ALLOC",
+          "meaning": "内存分配：在堆上分配指定大小的内存块。",
+          "pronunciation_ids": [
+            "pei4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "释": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shi4",
+          "pinyin": "shì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.FREE",
+          "meaning": "内存释放：释放已分配的内存或系统资源。",
+          "pronunciation_ids": [
+            "shi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "借": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jie4",
+          "pinyin": "jiè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.BORROW",
+          "meaning": "借用引用：在不转移所有权的前提下借用值。",
+          "pronunciation_ids": [
+            "jie4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "拥": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yong1",
+          "pinyin": "yōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.OWN",
+          "meaning": "所有权：表示对值及其生命周期的独占所有权。",
+          "pronunciation_ids": [
+            "yong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "命": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ming4",
+          "pinyin": "mìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.LIFETIME",
+          "meaning": "生命周期：标注引用的有效存活作用域。",
+          "pronunciation_ids": [
+            "ming4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "堆": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "dui1",
+          "pinyin": "duī",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.HEAP",
+          "meaning": "堆内存：动态分配内存区域。",
+          "pronunciation_ids": [
+            "dui1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "区": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qu1",
+          "pinyin": "qū",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.REGION",
+          "meaning": "内存区域：用于批量管理分配的 Arena 区域。",
+          "pronunciation_ids": [
+            "qu1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "页": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ye4",
+          "pinyin": "yè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.MEM.PAGE",
+          "meaning": "内存页：操作系统虚拟内存分页单元。",
+          "pronunciation_ids": [
+            "ye4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "核": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "he2",
+          "pinyin": "hé",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.CORE",
+          "meaning": "核心运行态：表示底层内核或处理器核心资源。",
+          "pronunciation_ids": [
+            "he2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "程": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "cheng2",
+          "pinyin": "chéng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.PROCESS",
+          "meaning": "进程：表示操作系统级独立进程。",
+          "pronunciation_ids": [
+            "cheng2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "线": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xian4",
+          "pinyin": "xiàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.THREAD",
+          "meaning": "线程：表示并发执行的系统线程。",
+          "pronunciation_ids": [
+            "xian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "纤": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xian1",
+          "pinyin": "xiān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.FIBER",
+          "meaning": "纤程：表示用户态轻量级协作线程。",
+          "pronunciation_ids": [
+            "xian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "锁": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "suo3",
+          "pinyin": "suǒ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.LOCK",
+          "meaning": "互斥锁：用于保护共享资源互斥访问的同步原语。",
+          "pronunciation_ids": [
+            "suo3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "讯": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xun4",
+          "pinyin": "xùn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.SIGNAL",
+          "meaning": "系统信号：表示进程间或操作系统发出的信号。",
+          "pronunciation_ids": [
+            "xun4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "钟": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhong1",
+          "pinyin": "zhōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.CLOCK",
+          "meaning": "系统时钟：获取单调时钟或墙钟时间。",
+          "pronunciation_ids": [
+            "zhong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "境": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.ENV",
+          "meaning": "环境变量：读写当前进程的环境变量。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "令": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ling4",
+          "pinyin": "lìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.COMMAND",
+          "meaning": "系统命令：构造并执行外部系统命令。",
+          "pronunciation_ids": [
+            "ling4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "权": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "quan2",
+          "pinyin": "quán",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SYS.PERMISSION",
+          "meaning": "权限控制：检查或配置文件与系统访问权限。",
+          "pronunciation_ids": [
+            "quan2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "协": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xie2",
+          "pinyin": "xié",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.ASYNC",
+          "meaning": "异步协程：声明异步执行函数或协程上下文。",
+          "pronunciation_ids": [
+            "xie2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "候": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "hou4",
+          "pinyin": "hòu",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.AWAIT",
+          "meaning": "异步等待：挂起当前协程直到异步任务完成。",
+          "pronunciation_ids": [
+            "hou4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "齐": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qi2",
+          "pinyin": "qí",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.PARALLEL",
+          "meaning": "并行执行：同时调度多个任务并行运行。",
+          "pronunciation_ids": [
+            "qi2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "发": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fa1",
+          "pinyin": "fā",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.SEND",
+          "meaning": "发送消息：向通道或目标协程发送数据。",
+          "pronunciation_ids": [
+            "fa1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "收": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shou1",
+          "pinyin": "shōu",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.RECV",
+          "meaning": "接收消息：从通道或消息队列接收数据。",
+          "pronunciation_ids": [
+            "shou1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "通": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tong1",
+          "pinyin": "tōng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.CHANNEL",
+          "meaning": "通信通道：用于在并发任务间安全传递消息的通道。",
+          "pronunciation_ids": [
+            "tong1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "派": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "pai4",
+          "pinyin": "pài",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.SPAWN",
+          "meaning": "派发任务：创建并调度新的并发执行单元。",
+          "pronunciation_ids": [
+            "pai4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "汇": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "hui4",
+          "pinyin": "huì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.JOIN",
+          "meaning": "任务汇合：等待多个并发任务全部完成并汇总结果。",
+          "pronunciation_ids": [
+            "hui4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "竞": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.CONC.SELECT",
+          "meaning": "多路竞态选择：等待多个通道中首个就绪的操作。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "网": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "wang3",
+          "pinyin": "wǎng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.NETWORK",
+          "meaning": "网络模块：表示网络通信与套接字子系统。",
+          "pronunciation_ids": [
+            "wang3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "连": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lian2",
+          "pinyin": "lián",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.CONNECT",
+          "meaning": "建立连接：向远程地址发起网络连接。",
+          "pronunciation_ids": [
+            "lian2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "听": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ting1",
+          "pinyin": "tīng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.LISTEN",
+          "meaning": "监听端口：在指定地址和端口上监听入站连接。",
+          "pronunciation_ids": [
+            "ting1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "迎": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ying2",
+          "pinyin": "yíng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.ACCEPT",
+          "meaning": "接受连接：从监听套接字接受新的客户端连接。",
+          "pronunciation_ids": [
+            "ying2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "请": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qing3",
+          "pinyin": "qǐng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.REQUEST",
+          "meaning": "网络请求：构造或发送客户端请求消息。",
+          "pronunciation_ids": [
+            "qing3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "应": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ying4",
+          "pinyin": "yìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.RESPONSE",
+          "meaning": "网络响应：构造或返回服务端响应消息。",
+          "pronunciation_ids": [
+            "ying4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "端": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "duan1",
+          "pinyin": "duān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.ENDPOINT",
+          "meaning": "网络端点：表示主机地址与端口组成的通信端点。",
+          "pronunciation_ids": [
+            "duan1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "议": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "yi4",
+          "pinyin": "yì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.PROTOCOL",
+          "meaning": "通信协议：指定网络传输或应用层协议。",
+          "pronunciation_ids": [
+            "yi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "帧": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zhen1",
+          "pinyin": "zhēn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.NET.FRAME",
+          "meaning": "数据帧：表示协议传输中的单个报文帧。",
+          "pronunciation_ids": [
+            "zhen1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "密": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "mi4",
+          "pinyin": "mì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SEC.ENCRYPT",
+          "meaning": "加密处理：对数据进行密码学加密。",
+          "pronunciation_ids": [
+            "mi4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "签": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "qian1",
+          "pinyin": "qiān",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SEC.SIGN",
+          "meaning": "数字签名：对数据生成密码学签名。",
+          "pronunciation_ids": [
+            "qian1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "鉴": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jian4",
+          "pinyin": "jiàn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.SEC.VERIFY",
+          "meaning": "鉴权校验：验证签名、凭据或访问权限。",
+          "pronunciation_ids": [
+            "jian4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "己": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ji3",
+          "pinyin": "jǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.SELF",
+          "meaning": "自身引用：在方法中指向当前对象实例（self/this）。",
+          "pronunciation_ids": [
+            "ji3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "父": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fu4",
+          "pinyin": "fù",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.SUPER",
+          "meaning": "父类引用：指向当前类型的直接基类（super）。",
+          "pronunciation_ids": [
+            "fu4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "继": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ji4",
+          "pinyin": "jì",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.EXTENDS",
+          "meaning": "继承关系：声明类型继承自另一个基类。",
+          "pronunciation_ids": [
+            "ji4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "履": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "lv3",
+          "pinyin": "lǚ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.IMPLEMENTS",
+          "meaning": "实现接口：声明类型实现指定接口或特征。",
+          "pronunciation_ids": [
+            "lv3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "新": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xin1",
+          "pinyin": "xīn",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.NEW",
+          "meaning": "创建实例：分配并初始化新的类型实例。",
+          "pronunciation_ids": [
+            "xin1"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "造": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "zao4",
+          "pinyin": "zào",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.CONSTRUCTOR",
+          "meaning": "构造函数：定义对象实例的初始化构造方法。",
+          "pronunciation_ids": [
+            "zao4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "卸": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "xie4",
+          "pinyin": "xiè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.DESTRUCTOR",
+          "meaning": "析构函数：定义对象销毁时的资源清理方法。",
+          "pronunciation_ids": [
+            "xie4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "属": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "shu3",
+          "pinyin": "shǔ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.PROPERTY",
+          "meaning": "对象属性：声明或访问对象的字段属性。",
+          "pronunciation_ids": [
+            "shu3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "法": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "fa3",
+          "pinyin": "fǎ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.METHOD",
+          "meaning": "对象方法：定义绑定在类型上的成员方法。",
+          "pronunciation_ids": [
+            "fa3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "态": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "tai4",
+          "pinyin": "tài",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.OOP.STATE",
+          "meaning": "状态对象：表示状态机或对象的内部状态。",
+          "pronunciation_ids": [
+            "tai4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "镜": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "jing4",
+          "pinyin": "jìng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.REFLECT",
+          "meaning": "运行时反射：在运行时检视类型结构与元数据。",
+          "pronunciation_ids": [
+            "jing4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "测": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ce4",
+          "pinyin": "cè",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TEST.CASE",
+          "meaning": "测试用例：定义自动化单元测试用例。",
+          "pronunciation_ids": [
+            "ce4"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "拟": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ni3",
+          "pinyin": "nǐ",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.TEST.MOCK",
+          "meaning": "模拟对象：在测试中创建替代真实依赖的 Mock 对象。",
+          "pronunciation_ids": [
+            "ni3"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    },
+    "评": {
+      "status": "candidate",
+      "reading_options": [
+        {
+          "id": "ping2",
+          "pinyin": "píng",
+          "note": "候选读音；具体由词语和语境决定",
+          "status": "candidate"
+        }
+      ],
+      "meaning_options": [
+        {
+          "id": "ZHSS.META.EVAL",
+          "meaning": "动态求值：在指定上下文中求值表达式或代码片段。",
+          "pronunciation_ids": [
+            "ping2"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "selection_policy": "context_then_explicit",
+      "note": "ZHSS 核心编程单字候选语义，未自动激活为词法关键字。"
+    }
+  },
   "combined_words": {
-    "变量": ["变", "量"],
-    "显示": ["显", "示"]
+    "变量": [
+      "变",
+      "量"
+    ],
+    "显示": [
+      "显",
+      "示"
+    ]
   }
 }

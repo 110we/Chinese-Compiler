@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HZID 汉字身份编码字段",
+  "type": "object",
+  "required": ["standard", "version", "value", "normalization"],
+  "properties": {
+    "standard": {"const": "HZID"},
+    "version": {"const": "1.0.0"},
+    "value": {"type": "string", "pattern": "^HZ_[0-9A-F]{4,6}$"},
+    "normalization": {"const": "none"}
+  },
+  "additionalProperties": false
+}

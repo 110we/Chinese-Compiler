@@ -1,0 +1,159 @@
+"""ZHBC v1 栈式虚拟机。"""
+from __future__ import annotations
+import json, math, sys
+from pathlib import Path
+from typing import TextIO
+from .bytecode import compile_bytecode
+
+class VMError(Exception):
+    """字节码执行错误。"""
+
+class VirtualMachine:
+    def __init__(self, output: TextIO | None = None):
+        self.output=output or sys.stdout
+        self.stack=[]
+        self.globals={}
+        self.locals={}
+        self.frames=[]
+
+    def execute(self, program: list[list[object]]) -> dict[str,object]:
+        _validate_instructions(program)
+        pc=0
+        while pc<len(program):
+            ins=program[pc]; op,*args=ins
+            if op=="PUSH_CONST": self.stack.append(args[0])
+            elif op=="LOAD_NAME":
+                name=args[0]
+                if name in self.locals: self.stack.append(self.locals[name])
+                elif name in self.globals: self.stack.append(self.globals[name])
+                else: raise VMError(f"变量尚未定义：{name}")
+            elif op=="STORE_NAME":
+                target=self.locals if self.frames else self.globals
+                target[args[0]]=self._pop(op)
+            elif op in {"ADD","SUB","MUL","DIV"}:
+                right,left=self._pop(op),self._pop(op)
+                if op=="ADD":
+                    if type(left) is type(right) and (isinstance(left,str) or (isinstance(left,(int,float)) and not isinstance(left,bool))):
+                        result=left+right
+                    else: raise VMError("加法两侧必须同为数字或字符串")
+                else:
+                    if isinstance(left,bool) or isinstance(right,bool) or not isinstance(left,(int,float)) or not isinstance(right,(int,float)):
+                        raise VMError(f"{op} 只支持数字")
+                    if op=="SUB": result=left-right
+                    elif op=="MUL": result=left*right
+                    else:
+                        if right==0: raise VMError("除数不能为零")
+                        result=left/right
+                if isinstance(result,float) and not math.isfinite(result): raise VMError(f"{op} 运算结果不是有限数")
+                self.stack.append(result)
+            elif op in {"EQ","NE","LT","LE","GT","GE"}:
+                right,left=self._pop(op),self._pop(op)
+                if op in {"LT","LE","GT","GE"}:
+                    if isinstance(left,bool) or isinstance(right,bool) or not isinstance(left,(int,float)) or not isinstance(right,(int,float)):
+                        raise VMError("大小比较只支持数字")
+                if op=="EQ": result=left==right
+                elif op=="NE": result=left!=right
+                elif op=="LT": result=left<right
+                elif op=="LE": result=left<=right
+                elif op=="GT": result=left>right
+                else: result=left>=right
+                self.stack.append(result)
+            elif op=="JUMP": pc=args[0]; continue
+            elif op=="JUMP_IF_FALSE":
+                condition=self._pop(op)
+                if not isinstance(condition,bool): raise VMError("条件跳转需要布尔值")
+                if not condition: pc=args[0]; continue
+            elif op=="CALL":
+                target,params=args
+                values=[self._pop(op) for _ in params][::-1]
+                self.frames.append((pc+1,self.locals))
+                self.locals=dict(zip(params,values))
+                pc=target; continue
+            elif op=="RETURN":
+                if not self.frames: raise VMError("RETURN 不在函数调用中")
+                value=self._pop(op)
+                pc,self.locals=self.frames.pop()
+                self.stack.append(value)
+                continue
+            elif op=="PRINT": print(self._pop(op),file=self.output)
+            elif op=="HALT": return dict(self.globals)
+            else: raise VMError(f"未知操作码：{op}")
+            pc+=1
+        raise VMError("字节码缺少 HALT 指令")
+
+    def _pop(self,opcode):
+        if not self.stack: raise VMError(f"{opcode}：运行栈下溢")
+        return self.stack.pop()
+
+
+def _validate_instructions(instructions: object) -> None:
+    if not isinstance(instructions,list) or not instructions: raise VMError("字节码 instructions 必须是非空数组")
+    arity={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":1,"ADD":0,"SUB":0,"MUL":0,"DIV":0,
+      "EQ":0,"NE":0,"LT":0,"LE":0,"GT":0,"GE":0,"JUMP":1,"JUMP_IF_FALSE":1,"CALL":2,"RETURN":0,"PRINT":0,"HALT":0}
+    calls=[]
+    for i,ins in enumerate(instructions):
+        if not isinstance(ins,list) or not ins: raise VMError(f"第 {i+1} 条指令结构错误")
+        op,*args=ins
+        if not isinstance(op,str) or op not in arity: raise VMError(f"第 {i+1} 条指令操作码无效：{op!r}")
+        if len(args)!=arity[op]: raise VMError(f"{op} 指令参数数量错误")
+        if op=="PUSH_CONST":
+            v=args[0]
+            if v is not None and type(v) not in {str,int,float,bool}: raise VMError("PUSH_CONST 常量类型无效")
+            if isinstance(v,float) and not math.isfinite(v): raise VMError("PUSH_CONST 不允许非有限浮点数")
+        if op in {"LOAD_NAME","STORE_NAME"} and (not isinstance(args[0],str) or not args[0].isidentifier()):
+            raise VMError(f"{op} 的变量名无效")
+        if op in {"JUMP","JUMP_IF_FALSE"}:
+            if type(args[0]) is not int or not 0<=args[0]<len(instructions): raise VMError(f"{op} 跳转目标无效")
+        if op=="CALL":
+            target,params=args
+            if type(target) is not int or not 0<=target<len(instructions): raise VMError("CALL 目标无效")
+            if not isinstance(params,list) or any(not isinstance(x,str) or not x.isidentifier() for x in params): raise VMError("CALL 参数名称无效")
+            calls.append(target)
+    # 对主程序和每个可调用入口做控制流栈深度分析；CALL 的函数体单独作为入口验证。
+    roots={0,*calls}
+    seen_depth={}
+    work=[(root,0) for root in roots]
+    while work:
+        pc,depth=work.pop()
+        if pc<0 or pc>=len(instructions): raise VMError("控制流跳出字节码范围")
+        if pc in seen_depth:
+            if seen_depth[pc]!=depth: raise VMError(f"控制流在第 {pc+1} 条指令处栈深度不一致")
+            continue
+        seen_depth[pc]=depth
+        op,*args=instructions[pc]
+        if op=="CALL":
+            effect=1-len(args[1])
+        else:
+            effect={"PUSH_CONST":1,"LOAD_NAME":1,"STORE_NAME":-1,"ADD":-1,"SUB":-1,"MUL":-1,"DIV":-1,
+              "EQ":-1,"NE":-1,"LT":-1,"LE":-1,"GT":-1,"GE":-1,"JUMP":0,"JUMP_IF_FALSE":-1,
+              "RETURN":-1,"PRINT":-1,"HALT":0}[op]
+        after=depth+effect
+        if after<0: raise VMError(f"第 {pc+1} 条指令会导致运行栈下溢")
+        if op=="HALT":
+            if pc!=len(instructions)-1 or after!=0: raise VMError("HALT 必须位于末尾且运行栈为空")
+            continue
+        if op=="RETURN": continue
+        if op=="JUMP": work.append((args[0],after)); continue
+        if op=="JUMP_IF_FALSE": work.append((args[0],after))
+        if op=="CALL": pass
+        work.append((pc+1,after))
+    if instructions[-1][0]!="HALT": raise VMError("字节码必须以 HALT 结束")
+
+
+def run_source(source: str, output: TextIO | None = None) -> dict[str,object]:
+    return VirtualMachine(output=output).execute(compile_bytecode(source))
+
+def bytecode_json(source: str) -> str:
+    return json.dumps({"format":"ZHBC","version":1,"instructions":compile_bytecode(source)},ensure_ascii=False,indent=2)
+
+def load_bytecode(path: Path) -> list[list[object]]:
+    try: artifact=json.loads(path.read_text(encoding="utf-8"))
+    except (OSError,UnicodeError,json.JSONDecodeError) as exc: raise VMError(f"无法读取字节码文件：{exc}") from exc
+    if not isinstance(artifact,dict): raise VMError("字节码文件格式错误：根节点必须是对象")
+    if artifact.get("format")!="ZHBC": raise VMError("不支持的字节码格式标识")
+    version=artifact.get("version")
+    if type(version) is not int or version!=1: raise VMError(f"不支持的字节码版本：{version!r}")
+    instructions=artifact.get("instructions"); _validate_instructions(instructions); return instructions
+
+def run_bytecode_file(path: Path, output: TextIO | None = None) -> dict[str,object]:
+    return VirtualMachine(output=output).execute(load_bytecode(path))

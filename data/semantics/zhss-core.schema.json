@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZHSS 0.1.0 Core Semantic Registry",
+  "type": "object",
+  "required": [
+    "standard",
+    "version",
+    "language",
+    "policy",
+    "entries"
+  ],
+  "properties": {
+    "standard": {
+      "const": "ZHSS"
+    },
+    "version": {
+      "const": "0.1.0"
+    },
+    "language": {
+      "type": "string"
+    },
+    "policy": {
+      "type": "object"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "character",
+          "symbol_id",
+          "semantic_id",
+          "category",
+          "label_zh",
+          "definition",
+          "status",
+          "origin",
+          "codegen",
+          "selection_policy"
+        ],
+        "properties": {
+          "character": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "symbol_id": {
+            "type": "string",
+            "pattern": "^HZ_[0-9A-F]+$"
+          },
+          "semantic_id": {
+            "type": "string",
+            "pattern": "^ZHSS\\."
+          },
+          "category": {
+            "type": "string"
+          },
+          "label_zh": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "candidate",
+              "reviewed",
+              "active",
+              "deprecated"
+            ]
+          },
+          "origin": {
+            "const": "ZHSS_PROJECT_DEFINED"
+          },
+          "codegen": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "selection_policy": {
+            "enum": [
+              "single_candidate",
+              "explicit",
+              "context_then_explicit"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

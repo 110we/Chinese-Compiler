@@ -1,12 +1,24 @@
 __pycache__/
 *.py[cod]
-*$py.class
+*.egg-info/
 build/
 dist/
-*.egg-info/
 .venv/
 venv/
+hanzi-analysis.jsonl
+
+# Rust build outputs
+runtime/rust-vm/target/
+# Python packaging and local tooling
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
+*.whl
+*.tar.gz
+# Local editor and OS files
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/

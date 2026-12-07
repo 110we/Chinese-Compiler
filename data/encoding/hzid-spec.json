@@ -1,0 +1,27 @@
+{
+  "standard": "HZID",
+  "name": "汉字稳定身份编码",
+  "version": "1.0.0",
+  "scope": "data/hanzi/hanzi.txt 中登记的 Unicode Unified_Ideograph 字符",
+  "encoding": {
+    "format": "HZ_{CODEPOINT_HEX}",
+    "prefix": "HZ_",
+    "hex_case": "uppercase",
+    "minimum_hex_width": 4,
+    "padding": "left_zero",
+    "source_of_truth": "Unicode scalar value",
+    "normalization": "none",
+    "example": {
+      "character": "中",
+      "codepoint": "U+4E2D",
+      "symbol_id": "HZ_4E2D"
+    }
+  },
+  "invariants": [
+    "一个 Unicode 标量值对应且只对应一个 HZID",
+    "HZID 解码必须还原原始字符，不执行 Unicode 规范化",
+    "HZID 仅表示字符身份，不代表词义、语法或机器指令",
+    "语义编码使用独立的 ZHSS semantic_id",
+    "机器执行编码使用独立的 ZHBC opcode"
+  ]
+}

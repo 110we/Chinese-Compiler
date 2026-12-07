@@ -1,0 +1,131 @@
+"""中文字节码虚拟机测试。"""
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from compiler.bytecode import compile_bytecode
+from compiler.chinese_compiler import CompileError
+from compiler.vm import VMError, VirtualMachine, bytecode_json, run_bytecode_file, run_source
+
+
+class VirtualMachineTests(unittest.TestCase):
+    def test_compile_and_execute(self):
+        source = '变量 名称 = "世界"\n显示("你好，" + 名称)\n'
+        output = io.StringIO()
+        variables = run_source(source, output)
+        self.assertEqual(output.getvalue(), "你好，世界\n")
+        self.assertEqual(variables["名称"], "世界")
+
+    def test_numeric_addition(self):
+        output = io.StringIO()
+        run_source("变量 结果 = 20 + 22\n显示(结果)\n", output)
+        self.assertEqual(output.getvalue(), "42\n")
+
+    def test_arithmetic_precedence_and_grouping(self):
+        output = io.StringIO()
+        run_source("显示(2 + 3 * 4)\n显示((2 + 3) * 4)\n显示(20 - 6 / 2)\n", output)
+        self.assertEqual(output.getvalue(), "14\n20\n17.0\n")
+
+    def test_division_by_zero_is_rejected(self):
+        with self.assertRaises(VMError):
+            run_source("显示(10 / 0)\n", io.StringIO())
+
+    def test_type_error_is_caught_before_bytecode_generation(self):
+        with self.assertRaises(CompileError):
+            compile_bytecode('显示("甲" * 3)')
+
+    def test_non_numeric_subtraction_is_rejected_by_static_type_checker(self):
+        with self.assertRaises(CompileError):
+            run_source('显示("甲" - "乙")\n', io.StringIO())
+    def test_grouped_expression_executes_in_vm(self):
+        output = io.StringIO()
+        run_source('显示(("甲" + "乙"))\n', output)
+        self.assertEqual(output.getvalue(), "甲乙\n")
+
+    def test_if_else_and_boolean_comparison(self):
+        output = io.StringIO()
+        run_source('变量 n = 2\n若 (n < 3) {\n显示("是")\n} 否则 {\n显示("否")\n}\n', output)
+        self.assertEqual(output.getvalue(), "是\n")
+
+    def test_while_loop(self):
+        output = io.StringIO()
+        run_source('变量 n = 0\n循环 (n < 3) {\n显示(n)\n变量 n = n + 1\n}\n', output)
+        self.assertEqual(output.getvalue(), "0\n1\n2\n")
+
+    def test_function_call_and_return(self):
+        output = io.StringIO()
+        run_source('函数 加一(x) {\n返回 x + 1\n}\n显示(加一(41))\n', output)
+        self.assertEqual(output.getvalue(), "42\n")
+
+    def test_bytecode_has_halt(self):
+        code = compile_bytecode('显示("ok")\n')
+        self.assertEqual(code[-1], ["HALT"])
+
+    def test_unknown_variable_rejected(self):
+        with self.assertRaises(CompileError):
+            compile_bytecode("显示(未定义)\n")
+
+    def test_stack_underflow(self):
+        with self.assertRaises(VMError):
+            VirtualMachine(io.StringIO()).execute([["PRINT"], ["HALT"]])
+
+    def test_invalid_addition(self):
+        with self.assertRaises(VMError):
+            VirtualMachine(io.StringIO()).execute([
+                ["PUSH_CONST", "文字"], ["PUSH_CONST", 1], ["ADD"], ["HALT"]
+            ])
+
+    def test_serialized_bytecode_runs_without_source(self):
+        source = '显示("字节码可移植")\n'
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "program.zhbc.json"
+            artifact.write_text(bytecode_json(source), encoding="utf-8")
+            output = io.StringIO()
+            run_bytecode_file(artifact, output)
+            self.assertEqual(output.getvalue(), "字节码可移植\n")
+
+    def test_unsupported_bytecode_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "future.zhbc.json"
+            artifact.write_text('{"format":"ZHBC","version":99,"instructions":[["HALT"]]}', encoding="utf-8")
+            with self.assertRaises(VMError):
+                run_bytecode_file(artifact, io.StringIO())
+
+    def _assert_invalid_artifact(self, instructions, version=1):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "invalid.zhbc.json"
+            artifact.write_text(json.dumps({
+                "format": "ZHBC", "version": version, "instructions": instructions
+            }), encoding="utf-8")
+            with self.assertRaises(VMError):
+                run_bytecode_file(artifact, io.StringIO())
+
+    def test_rejects_boolean_version(self):
+        self._assert_invalid_artifact([["HALT"]], version=True)
+
+    def test_rejects_unknown_opcode(self):
+        self._assert_invalid_artifact([["EXECUTE", "anything"], ["HALT"]])
+
+    def test_rejects_non_string_variable_name(self):
+        self._assert_invalid_artifact([["LOAD_NAME", 123], ["HALT"]])
+
+    def test_rejects_compound_constant(self):
+        self._assert_invalid_artifact([["PUSH_CONST", {"x": 1}], ["PRINT"], ["HALT"]])
+
+    def test_boolean_constant_is_supported(self):
+        output = io.StringIO()
+        VirtualMachine(output).execute([["PUSH_CONST", True], ["PRINT"], ["HALT"]])
+        self.assertEqual(output.getvalue(), "True\n")
+
+    def test_rejects_non_finite_constant(self):
+        self._assert_invalid_artifact([["PUSH_CONST", float("inf")], ["PRINT"], ["HALT"]])
+
+    def test_requires_single_final_halt_and_empty_stack(self):
+        self._assert_invalid_artifact([["HALT"], ["HALT"]])
+        self._assert_invalid_artifact([["PUSH_CONST", 1], ["HALT"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

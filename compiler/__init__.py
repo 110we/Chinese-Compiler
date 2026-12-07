@@ -1,1 +1,2 @@
-"""Chinese native programming language compiler package."""
+"""中文原生编程语言编译器包。"""
+__version__ = "0.1.0"

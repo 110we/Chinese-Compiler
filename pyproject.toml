@@ -1,17 +1,26 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "chinese-compiler"
-version = "0.2.0"
-description = "中文原生编程语言编译器（Python）"
+name = "chinese-native-compiler"
+version = "0.1.0"
+description = "中文原生编程语言编译器与跨平台运行入口"
 readme = "README.md"
-license = {text = "MIT"}
 requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "COXVBN" }]
+dependencies = []
 
 [project.scripts]
-zhongc = "compiler.chinese_compiler:main"
+zhong = "compiler.cli:main"
 
-[tool.setuptools.packages.find]
-include = ["compiler*"]
+[tool.setuptools]
+packages = ["compiler"]
+
+[tool.setuptools.data-files]
+"share/chinese-native-compiler/semantics" = ["data/semantics/registry.json", "data/semantics/zhss-core.json"]
+"share/chinese-native-compiler/hanzi" = ["data/hanzi/hanzi.txt"]
+"share/chinese-native-compiler/encoding" = ["data/encoding/hzid-spec.json", "data/encoding/character-record.schema.json"]
+"share/chinese-native-compiler/ast" = ["data/ast/zhast-spec.json"]
+"share/chinese-native-compiler/bytecode" = ["data/bytecode/zhbc-v1.schema.json"]

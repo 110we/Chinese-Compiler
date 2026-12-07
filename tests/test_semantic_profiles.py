@@ -1,0 +1,75 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from compiler.semantic_profiles import build_semantic_profiles
+from compiler.unihan_import import load_unihan
+
+
+class SemanticProfileTests(unittest.TestCase):
+    def test_builds_one_structured_profile_per_character(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("一\n行\n龘\n", encoding="utf-8")
+            output = root / "profiles.jsonl"
+            count = build_semantic_profiles(output, corpus)
+            profiles = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(count, 3)
+            self.assertEqual([p["character"] for p in profiles], ["一", "行", "龘"])
+            self.assertEqual(profiles[0]["symbol_id"], "HZ_4E00")
+            self.assertEqual(profiles[0]["encoding"]["standard"], "HZID")
+            self.assertEqual(profiles[0]["encoding"]["value"], "HZ_4E00")
+            self.assertEqual(profiles[0]["lexical_meanings"]["status"], "unreviewed")
+            self.assertEqual(profiles[0]["unicode_knowledge"]["status"], "unreviewed")
+            self.assertEqual(profiles[1]["pronunciation"]["status"], "registered_candidates")
+            self.assertIsNone(profiles[2]["codegen"])
+            self.assertEqual(profiles[2]["zhss"]["status"], "unassigned")
+            self.assertEqual(profiles[2]["zhss"]["semantic_slot"], "ZHSS.CHAR.U+9F98")
+            self.assertEqual(profiles[1]["zhss"]["status"], "ambiguous")
+            self.assertTrue(profiles[1]["zhss"]["requires_explicit_choice"])
+
+    def test_imports_unihan_glosses_and_readings_with_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Unihan_Readings.txt"
+            source.write_text(
+                "U+4E00\tkDefinition\tone; a; an\n"
+                "U+4E00\tkMandarin\tyī\n"
+                "U+4E00\tkTraditionalVariant\tU+58F9\n"
+                "U+4E00\tkRSUnicode\t1.1\n",
+                encoding="utf-8",
+            )
+            records = load_unihan(source)
+            self.assertEqual(records["U+4E00"]["kDefinition"][0]["value"], "one; a; an")
+            self.assertEqual(records["U+4E00"]["kMandarin"][0]["version"], "18.0.0")
+            corpus = root / "hanzi.txt"
+            corpus.write_text("一\n", encoding="utf-8")
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus, unihan_path=source)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(profile["lexical_meanings"]["external_glosses"][0]["value"], "one; a; an")
+            self.assertEqual(profile["pronunciation"]["options"][-1]["value"], "yī")
+            self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
+            self.assertEqual(profile["zhss"]["status"], "unassigned")
+            self.assertEqual(profile["zhss"]["semantic_slot"], "ZHSS.CHAR.U+4E00")
+            self.assertEqual(profile["unicode_knowledge"]["status"], "registered")
+            self.assertEqual(profile["unicode_knowledge"]["variant_relations"]["kTraditionalVariant"][0]["value"], "U+58F9")
+            self.assertEqual(profile["unicode_knowledge"]["structure"]["kRSUnicode"][0]["value"], "1.1")
+
+    def test_does_not_invent_programming_semantics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "hanzi.txt"
+            corpus.write_text("龘\n", encoding="utf-8")
+            output = root / "profiles.jsonl"
+            build_semantic_profiles(output, corpus)
+            profile = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(profile["programming_semantics"]["status"], "unassigned")
+            self.assertEqual(profile["programming_semantics"]["options"], [])
+            self.assertTrue(profile["review"]["requires_dictionary_evidence"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,9 @@
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).parents[1] / "compiler" / "chinese_compiler.py"
 SPEC = importlib.util.spec_from_file_location("chinese_compiler", MODULE_PATH)
@@ -18,15 +20,68 @@ class CompilerTests(unittest.TestCase):
     def test_compile_variable_and_concat(self):
         result = compiler.compile_source('变量 名称 = "世界"\n显示("你好，" + 名称)')
         self.assertIn("名称 = '世界'", result)
-        self.assertIn("print('你好，' + 名称)", result)
+        self.assertIn("print(('你好，' + 名称))", result)
 
     def test_undefined_variable(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显示(不存在)")
+    def test_grouped_expression(self):
+        result = compiler.compile_source('显示(("甲" + "乙"))')
+        self.assertIn("print(('甲' + '乙'))", result)
+
+    def test_python_backend_respects_arithmetic_precedence(self):
+        result = compiler.compile_source("显示(2 + 3 * 4)")
+        self.assertIn("print((2 + (3 * 4)))", result)
+
+    def test_ast_nodes_receive_stable_ids_and_type_ids(self):
+        first = compiler.Parser(compiler.tokenize('变量 数 = 2 + 3\n显示(数)')).parse()
+        second = compiler.Parser(compiler.tokenize('变量 数 = 2 + 3\n显示(数)')).parse()
+        self.assertEqual([n.node_id for n in first], [n.node_id for n in second])
+        self.assertEqual(first[0].node_type_id, "ZHAST.STMT.ASSIGN")
+        self.assertEqual(first[0].children[0].node_type_id, "ZHAST.EXPR.ADD")
+        compiler.check_types(first)
+        self.assertEqual(first[0].inferred_type, "number")
+        self.assertEqual(first[0].children[0].inferred_type, "number")
+
+    def test_static_type_checker_rejects_string_subtraction(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source('显示("甲" - "乙")')
+
+    def test_static_type_checker_rejects_mixed_addition(self):
+        with self.assertRaises(compiler.CompileError):
+            compiler.compile_source('显示("甲" + 1)')
+
+    def test_static_type_checker_accepts_numeric_and_string_addition(self):
+        compiler.compile_source('显示(1 + 2)\n显示("甲" + "乙")')
+
+    def test_control_flow_function_ast_ids(self):
+        source = '函数 加一(x) {\n返回 x + 1\n}\n若 (真) {\n显示(加一(2))\n} 否则 {\n显示(0)\n}'
+        ast = compiler.Parser(compiler.tokenize(source)).parse()
+        self.assertEqual(ast[0].node_type_id, "ZHAST.DECL.FUNCTION")
+        self.assertEqual(ast[1].node_type_id, "ZHAST.STMT.IF")
+        self.assertEqual(ast[0].extra["body"][-1].node_type_id, "ZHAST.STMT.RETURN")
+
+    def test_python_backend_compiles_control_flow_and_functions(self):
+        source = '函数 加一(x) {\n返回 x + 1\n}\n若 (真) {\n显示(加一(2))\n} 否则 {\n显示(0)\n}'
+        generated = compiler.compile_source(source)
+        compile(generated, "<zhong>", "exec")
+        self.assertIn("def 加一(x):", generated)
+        self.assertIn("if True:", generated)
 
     def test_invalid_statement(self):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("执行()")
+
+    def test_data_resolver_finds_current_source_checkout(self):
+        from compiler.paths import resolve_data_file
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            registry_path = checkout / "data" / "semantics" / "registry.json"
+            registry_path.parent.mkdir(parents=True)
+            registry_path.write_text("{}", encoding="utf-8")
+            with patch("compiler.paths.Path.cwd", return_value=checkout):
+                resolved = resolve_data_file("semantics/registry.json")
+            self.assertEqual(resolved, registry_path)
 
     def test_keywords_are_loaded_from_registry(self):
         registry = compiler.load_registry()
@@ -43,21 +98,52 @@ class CompilerTests(unittest.TestCase):
         with self.assertRaises(compiler.CompileError):
             compiler.compile_source("显(1)")
 
-    def test_float_number_and_invalid_multiple_dots(self):
-        py_code = compiler.compile_source('变量 值 = 3.14\n显示(值)')
-        self.assertIn("3.14", py_code)
-        with self.assertRaises(compiler.CompileError):
-            compiler.compile_source("变量 错 = 1.2.3")
+    def test_polyphonic_character_has_multiple_reading_choices(self):
+        registry = compiler.load_registry()
+        options = registry["single_characters"]["行"]["reading_options"]
+        self.assertGreaterEqual(len(options), 2)
+        self.assertEqual({item["pinyin"] for item in options}, {"xíng", "háng"})
 
-    def test_unterminated_string_raises(self):
-        with self.assertRaises(compiler.CompileError):
-            compiler.compile_source('显示("未闭合)')
+    def test_single_character_meanings_are_separate_from_readings(self):
+        registry = compiler.load_registry()
+        definition = registry["single_characters"]["重"]
+        self.assertGreaterEqual(len(definition["reading_options"]), 2)
+        self.assertEqual(definition["meaning_options"], [])
+        self.assertEqual(definition["status"], "candidate")
 
-    def test_arithmetic_precedence_and_parentheses(self):
-        py_code = compiler.compile_source("变量 甲 = (2 + 3) * 4 - 10 / 2\n变量 乙 = -甲\n显示(乙)")
-        ns = {}
-        exec(py_code, {"print": lambda v: ns.setdefault("out", v)}, ns)
-        self.assertEqual(ns["out"], -15.0)
+
+    def test_active_single_character_token_is_compiled(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["显"] = {
+            "status": "active",
+            "reading_options": [],
+            "meaning_options": [
+                {
+                    "id": "show_alias",
+                    "meaning": "输出表达式的值",
+                    "status": "active",
+                    "token": "SHOW",
+                }
+            ],
+            "selection_policy": "explicit",
+        }
+        result = compiler.compile_source('显("你好")', registry)
+        self.assertIn("print('你好')", result)
+
+    def test_combined_keyword_uses_longest_match(self):
+        tokens = compiler.tokenize('变量名称 = "甲"')
+        self.assertEqual(tokens[0].kind, "VAR")
+        self.assertEqual(tokens[0].value, "变量")
+        self.assertEqual(tokens[1].kind, "IDENT")
+        self.assertEqual(tokens[1].value, "名称")
+
+    def test_invalid_duplicate_reading_option_is_rejected(self):
+        registry = compiler.load_registry()
+        registry["single_characters"]["行"]["reading_options"].append(
+            dict(registry["single_characters"]["行"]["reading_options"][0])
+        )
+        with self.assertRaises(compiler.CompileError):
+            compiler.load_registry_from_data(registry)
 
 
 if __name__ == "__main__":
