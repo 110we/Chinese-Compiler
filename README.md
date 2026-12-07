@@ -122,11 +122,6 @@ pip install -e .
 
 署名仅用于项目说明与贡献记录，不代表 OpenAI 对本项目的官方认证或背书。
 
-<<<<<<< HEAD
-## 发行版
-
-- 最新正式发行版：[`v1.0.0`](https://github.com/110we/Chinese-Compiler/releases/tag/v1.0.0)（含完整发行包与 `SHA256SUMS.txt` 校验清单）。
-=======
 ## 控制流与函数示例
 
 ~~~text
@@ -146,4 +141,7 @@ pip install -e .
 ~~~
 
 条件语句、循环和函数代码块使用 `{}`。条件必须为布尔值；函数必须以 `返回 表达式` 结束。Python 后端与 ZHBC 虚拟机均支持上述结构。
->>>>>>> origin/feature/hanzi-semantic-compiler
+
+## 发行版
+
+- 最新正式发行版：[`v1.1.0`](https://github.com/110we/Chinese-Compiler/releases/tag/v1.1.0)（已整合控制流与函数、单字语义扩展、AST 类型检查与 ZHBC/Rust VM，含完整发行包与 `SHA256SUMS.txt` 校验清单）。
